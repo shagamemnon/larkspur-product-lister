@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "product-lister-workflow",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "6acda3ebff0970c027abe8ac6d4f2a23",
+  "observability": { "enabled": true },
+  "workers_dev": true,
+
+  // Single namespace, two prefixes:
+  //   upload:<id>   staged original bytes handed to the workflow
+  //   product:<Capitalized description>  final catalogue entry (value = ORIGINAL image)
+  "kv_namespaces": [{ "binding": "PRODUCTS", "id": "4e5a68a25216421a8d5e1b60a8e3f8be" }],
+
+  // Workers AI has no local simulator — proxy to the real account under `wrangler dev`.
+  "ai": { "binding": "AI", "remote": true },
+
+  // Cloudflare Images binding does the decode-any-format -> JPEG resize.
+  "images": { "binding": "IMAGES", "remote": true },
+
+  "workflows": [
+    {
+      "name": "product-lister-pipeline",
+      "binding": "LISTER",
+      "class_name": "ProductListerWorkflow"
+    }
+  ]
+}
