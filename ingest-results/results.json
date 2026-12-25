@@ -1,0 +1,555 @@
+{
+  "metadata": {
+    "account": "Labs Live Prod",
+    "total_original_images": 48,
+    "original_config": {
+      "reasoning_effort": "low",
+      "max_completion_tokens": 1024,
+      "image_detail": [
+        "auto (1024px)",
+        "high (1600px on OCR escalation)"
+      ],
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    "test_summary": {
+      "sample_images": 5,
+      "variants_per_sample": 3,
+      "total_test_requests": 15
+    }
+  },
+  "original_results": [
+    {
+      "filename": "Amana Whirlpool Ikea Freezer Glass Shelf.jpg",
+      "description": "Glass Panel with White Edge Trim",
+      "model": "@cf/qwen/qwen3.8-27b",
+      "prompt_tokens": 1027,
+      "completion_tokens": null
+    },
+    {
+      "filename": "Bosch Fridge Ice Maker Dispenser.jpg",
+      "description": "Paper Feed Assembly",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge or Freezer Side-By-Side Left or Right Door Handle.jpg",
+      "description": "Metal Rod with Mounting Brackets",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Front Load Dryer Door Assembly 00684414.jpg",
+      "description": "Dishwasher High Stand Pedestal SPAKC1374RS12 BP-DS14",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Whirlpool Fridge Icemaker Auger Motor.jpg",
+      "description": "Coffee Machine Drip Tray and Brew Unit Assembly",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Whirlpool Upper Top Middle Center Lower Freezer Glass.jpg",
+      "description": "Ceiling Light Panel Frame with Safety Glass",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Crosley Freezer Door Shelf Rail Bin CRD2123NW.jpg",
+      "description": "Clear Acrylic Trim Molding Piece",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Crosley Fridge Large Glass Shelf CRD2123NW.jpg",
+      "description": "Picture Frame",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Crosley Glass Shelf.jpg",
+      "description": "White Photo Frame with Glass Panel",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Crosley Refrigerator Crisper Drawer Pan Cover.jpg",
+      "description": "Document Presentation Tray with Humidity Control",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Electrolux Frigidaire Front Load Dryer Door Hinge.jpg",
+      "description": "Window Sash Lock and Stay Set",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Dryer Backsplash Control Console Panel Back Cover.jpg",
+      "description": "GE Profile Dryer Control Panel 31-30025E",
+      "prompt_tokens": 2109,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Dryer Backsplash Main Control Panel Board Assembly.jpg",
+      "description": "GE Profile Dryer Control Panel 31-3002648-2",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Electric Dryer Lint Trap Duct Bearing Assembly.jpg",
+      "description": "Steering Wheel Assembly",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Hotpoint Electric Dryer Main Wire Harness Assembly.jpg",
+      "description": "Wire Harness",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Profile Refrigerator Crisper Drawer Glass Cover Shelf.jpg",
+      "description": "Climatezone Grow Light Panel",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Profile Refrigerator Crisper Drawer Glass Cover.jpg",
+      "description": "Climatezone Refrigerator Crisper Drawer",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Profile Refrigerator French Door Flipper Mullion.jpg",
+      "description": "Car Antenna Base Trim with Wiring Harness",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Profile Refrigerator Glass Shelf.jpg",
+      "description": "Ceiling Light Panel Frame with Clear Glass Cover",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Profile Refrigerator Inner Door Frame.jpg",
+      "description": "Refrigerator Door Frame Assembly with Gasket",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE Profile Refrigerator Vegetable Pan Drawer Cover.jpg",
+      "description": "Climatezone Refrigerator Crisper Drawer",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE RCA Freezer Glass Shelf GPS19KGZBWW.jpg",
+      "description": "Framed Glass Panel",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE RCA Fridge Crisper Drawer Pan Cover Glass GPS19KGZBWW.jpg",
+      "description": "Refrigerator Crisper Drawer Frame",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "GE RCA Fridge Large Glass Shelf GPS19KGZBWW.jpg",
+      "description": "Glass Panel with Aluminum Edge Trim",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Haier Refrigerator Crisper Drawer Cover Glass Shelf.jpg",
+      "description": "Fluorescent Ceiling Light Fixture",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Haier Refrigerator Glass Shelf.jpg",
+      "description": "Oven Door Glass Panel with White Frame",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Haier Refrigerator Large Glass Shelf.jpg",
+      "description": "Tempered Glass Picture Frame",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Elite LG Crisper Drawer Glass Cover.jpg",
+      "description": "Sliding Window with Screen",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Elite LG Freezer French Door Seal Gasket Silver.jpg",
+      "description": "Framed Wall Mirror with Textured Metallic Frame",
+      "prompt_tokens": 1091,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Elite LG Refrigerator In Door Ice Crusher Container.jpg",
+      "description": "Ice Storage Caddie",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Elite Maytag Whirlpool Kitchenaid Inglis Glass Shelf.jpg",
+      "description": "Spillproof Slide-out Tempered Glass Microwave Turntable Tray",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Front Load Dryer Door Hinge.jpg",
+      "description": "Door Bracket Assembly",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore GE Laundry Center Combo Dryer Door Assembly.jpg",
+      "description": "White Door Panel with Integrated Handle and Hinges",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Range Stainless Oven Door Outer Glass.jpg",
+      "description": "Shadow Box Frame with Glass",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kenmore Refrigerator Upper Freezer Drawer Assembly.jpg",
+      "description": "Samsung Refrigerator Crisper Drawer",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Kitchenaid Kenmore Refrigerator In Door Ice Bin Auger.jpg",
+      "description": "In-door Ice Container",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "LG Kenmore Elite Pantry Deli Drawer Pan.jpg",
+      "description": "Glide N' Serve Drawer",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "LG Refrigerator Air Fan Duct Cover Assembly.jpg",
+      "description": "Refrigerator Fresh Food Air Filtration Unit",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "LG Refrigerator Spill Protector Folding Glass Shelf.jpg",
+      "description": "Spill Protector Glass Panel",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "LG Smart ThinQ French Door Ice Water Dispenser Face Panel.jpg",
+      "description": "Refrigerator Ice and Water Dispenser Control Panel",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Maytag Amana Refrigerator Glass Shelf Assembly.jpg",
+      "description": "White Metal Frame with Mounting Brackets",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Maytag Kenmore Elite Amana Refrigerator Glass Shelf.jpg",
+      "description": "White Slanted Glass Top Display Case Cover Frame",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Maytag Kenmore Elite IKEA Whirlpool Refrigerator Glass Shelf.jpg",
+      "description": "White Framed Glass Shelf",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Maytag Kenmore Washer Door Lid.jpg",
+      "description": "Glass Shelf with Chrome Edging and Mounting Brackets",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Maytag Whirlpool Refrigerator Elevator Adjustable Glass Shelf.jpg",
+      "description": "Glass Door Window Frame Assembly",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Samsung Refrigerator Crisper Drawer Glass Cover Shelf.jpg",
+      "description": "Glass Cabinet Door Top with Humidity Control Sliders",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Samsung Refrigerator Large Glass Shelf.jpg",
+      "description": "Window Frame",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Whirlpool Refrigerator Folding Compact Glass Shelf.jpg",
+      "description": "White Glass Oven Door Panel",
+      "prompt_tokens": 1027,
+      "completion_tokens": null,
+      "model": "@cf/qwen/qwen3.8-27b"
+    }
+  ],
+  "test_results": [
+    {
+      "filename": "Amana Whirlpool Ikea Freezer Glass Shelf.jpg",
+      "variant": "higher_reasoning",
+      "test_params": {
+        "reasoning_effort": "medium",
+        "max_completion_tokens": 1024,
+        "detail": "auto"
+      },
+      "description": "Glass Panel with White Frame Edge",
+      "prompt_tokens": 1001,
+      "completion_tokens": 82,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Amana Whirlpool Ikea Freezer Glass Shelf.jpg",
+      "variant": "larger_context",
+      "test_params": {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 2048,
+        "detail": "auto"
+      },
+      "description": "Glass Panel with Aluminum Edge Trim",
+      "prompt_tokens": 1027,
+      "completion_tokens": 191,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Amana Whirlpool Ikea Freezer Glass Shelf.jpg",
+      "variant": "max_effort",
+      "test_params": {
+        "reasoning_effort": "xhigh",
+        "max_completion_tokens": 2048,
+        "detail": "high"
+      },
+      "description": "Clear Acrylic Panel with White Edge Trim",
+      "prompt_tokens": 1039,
+      "completion_tokens": 295,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge Ice Maker Dispenser.jpg",
+      "variant": "higher_reasoning",
+      "test_params": {
+        "reasoning_effort": "medium",
+        "max_completion_tokens": 1024,
+        "detail": "auto"
+      },
+      "description": "Labeling Tool",
+      "prompt_tokens": 1001,
+      "completion_tokens": 654,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge Ice Maker Dispenser.jpg",
+      "variant": "larger_context",
+      "test_params": {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 2048,
+        "detail": "auto"
+      },
+      "description": "Label Maker",
+      "prompt_tokens": 1027,
+      "completion_tokens": 395,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge Ice Maker Dispenser.jpg",
+      "variant": "max_effort",
+      "test_params": {
+        "reasoning_effort": "xhigh",
+        "max_completion_tokens": 2048,
+        "detail": "high"
+      },
+      "description": "Printer Belt Assembly",
+      "prompt_tokens": 1039,
+      "completion_tokens": 348,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge or Freezer Side-By-Side Left or Right Door Handle.jpg",
+      "variant": "higher_reasoning",
+      "test_params": {
+        "reasoning_effort": "medium",
+        "max_completion_tokens": 1024,
+        "detail": "auto"
+      },
+      "description": "Aluminum Extrusion Bar with End Caps and Hardware",
+      "prompt_tokens": 1001,
+      "completion_tokens": 158,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge or Freezer Side-By-Side Left or Right Door Handle.jpg",
+      "variant": "larger_context",
+      "test_params": {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 2048,
+        "detail": "auto"
+      },
+      "description": "Metal Pull Bar with End Brackets and Key",
+      "prompt_tokens": 1027,
+      "completion_tokens": 278,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Fridge or Freezer Side-By-Side Left or Right Door Handle.jpg",
+      "variant": "max_effort",
+      "test_params": {
+        "reasoning_effort": "xhigh",
+        "max_completion_tokens": 2048,
+        "detail": "high"
+      },
+      "description": "Metal Bar with Mounting Brackets and Screws",
+      "prompt_tokens": 1039,
+      "completion_tokens": 272,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Front Load Dryer Door Assembly 00684414.jpg",
+      "variant": "higher_reasoning",
+      "test_params": {
+        "reasoning_effort": "medium",
+        "max_completion_tokens": 1024,
+        "detail": "auto"
+      },
+      "description": "Base Trim Ring BP-DS14",
+      "prompt_tokens": 1001,
+      "completion_tokens": 474,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Front Load Dryer Door Assembly 00684414.jpg",
+      "variant": "larger_context",
+      "test_params": {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 2048,
+        "detail": "auto"
+      },
+      "description": "Stainless Steel Undermount Kitchen Sink SPAKC1374RS12 BP-DS14",
+      "prompt_tokens": 1027,
+      "completion_tokens": 435,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Front Load Dryer Door Assembly 00684414.jpg",
+      "variant": "max_effort",
+      "test_params": {
+        "reasoning_effort": "xhigh",
+        "max_completion_tokens": 2048,
+        "detail": "high"
+      },
+      "description": "S&P High Stand BP-DS14",
+      "prompt_tokens": 1039,
+      "completion_tokens": 316,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Whirlpool Fridge Icemaker Auger Motor.jpg",
+      "variant": "higher_reasoning",
+      "test_params": {
+        "reasoning_effort": "medium",
+        "max_completion_tokens": 1024,
+        "detail": "auto"
+      },
+      "description": "Refrigerator Ice Dispenser",
+      "prompt_tokens": 1001,
+      "completion_tokens": 410,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Whirlpool Fridge Icemaker Auger Motor.jpg",
+      "variant": "larger_context",
+      "test_params": {
+        "reasoning_effort": "low",
+        "max_completion_tokens": 2048,
+        "detail": "auto"
+      },
+      "description": "Single-Gang In-Wall Electrical Box",
+      "prompt_tokens": 1027,
+      "completion_tokens": 175,
+      "model": "@cf/qwen/qwen3.8-27b"
+    },
+    {
+      "filename": "Bosch Whirlpool Fridge Icemaker Auger Motor.jpg",
+      "variant": "max_effort",
+      "test_params": {
+        "reasoning_effort": "xhigh",
+        "max_completion_tokens": 2048,
+        "detail": "high"
+      },
+      "description": "White Hinged Electrical Enclosure Cover",
+      "prompt_tokens": 1039,
+      "completion_tokens": 150,
+      "model": "@cf/qwen/qwen3.8-27b"
+    }
+  ]
+}

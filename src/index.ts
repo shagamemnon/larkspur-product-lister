@@ -9,6 +9,9 @@
 
 import { gallery } from "./ui";
 import type { Env, ProductMeta } from "./types";
+import { describeImage, USER_PROMPT } from "./ai";
+import { anchorBlock, confusionWarning, exemplarBlock, findCorrections, findRelatedExemplars } from "./exemplars";
+import { toJpeg } from "./images";
 
 export { ProductListerWorkflow } from "./workflow";
 
@@ -141,6 +144,40 @@ export default {
     if (req.method === "DELETE" && path.startsWith("/image/")) {
       await env.PRODUCTS.delete(`product:${decodeURIComponent(path.slice("/image/".length))}`);
       return json({ deleted: true });
+    }
+
+    if (req.method === "POST" && path === "/api/test") {
+      const up = await readUpload(req);
+      if ("error" in up) return json({ error: up.error }, 400);
+      const reasoning = url.searchParams.get("reasoning_effort") ?? "low";
+      const maxTokens = parseInt(url.searchParams.get("max_tokens") ?? "1024");
+      const detail = (url.searchParams.get("detail") ?? "auto") as "auto" | "low" | "high";
+      const edge = parseInt(url.searchParams.get("edge") ?? "1024");
+
+      // ?anchors=1 prepends the D1 anchor vocabulary (and, with &part=<noun>,
+      // the recorded confusions for that head noun) so the two prompts can be
+      // compared on the same image.
+      let exemplarText = "";
+      if (url.searchParams.get("anchors") === "1") {
+        const partNoun = url.searchParams.get("part");
+        const appliance = url.searchParams.get("appliance");
+        const hint = { partNoun, appliance };
+        const [anchors, warning, related, corrections] = await Promise.all([
+          anchorBlock(env.DB, parseInt(url.searchParams.get("max_parts") ?? "40")),
+          confusionWarning(env.DB, partNoun),
+          findRelatedExemplars(env.DB, hint, 4),
+          findCorrections(env.DB, hint, 3),
+        ]);
+        exemplarText = anchors + warning + exemplarBlock(related, corrections);
+      }
+
+      const jpeg = await toJpeg(env.IMAGES, up.bytes, edge);
+      const result = await describeImage(env.AI, jpeg.bytes, { reasoning_effort: reasoning, max_completion_tokens: maxTokens, detail, exemplarText });
+      return json({
+        test_params: { reasoning_effort: reasoning, max_completion_tokens: maxTokens, detail, edge: jpeg.maxEdge, anchors: exemplarText.length > 0 },
+        ...result,
+        prompt_preview: url.searchParams.get("show_prompt") === "1" ? USER_PROMPT + exemplarText : undefined,
+      });
     }
 
     return json({ error: `no route for ${req.method} ${path}` }, 404);

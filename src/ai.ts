@@ -8,16 +8,23 @@ export const SYSTEM_PROMPT =
   "You are a precise e-commerce cataloguer. Identify products strictly from visual evidence in the image.";
 
 export const USER_PROMPT = `Identify the primary product in this image for an e-commerce catalog listing.
-Inspect any visible logos, labels, stamps, text, and distinctive hardware or design features.
+Inspect any visible logos, labels, stamps, moulded lettering, and distinctive hardware or design features.
 Return ONLY a single line using this structure (omit any field that cannot be determined from the image):
-<Brand if visible> <Product Name> <Model or Part Number if visible>
+<Brand if visible> <Appliance it belongs to> <Part Name> <Model or Part Number if visible>
 
 Rules:
-- Always include a concise, specific <Product Name> describing what the item is.
+- Name what the item IS and what it BELONGS TO, never what shape or material it is.
+  "Glass Panel with Aluminum Edge Trim" describes a shape and is wrong;
+  "Refrigerator Glass Shelf" names the part and is right.
+- Always include a concise, specific <Part Name>.
+- Name the appliance the item came out of whenever the part makes it inferable.
 - Transcribe any legible brand, model, or part number verbatim; never guess or invent a brand, model or part number.
+- If no brand is legible, omit the brand rather than substituting a word printed on the item:
+  feature labels moulded into a part are not brands and not product names.
 - Put the brand first and the model or part number last; never put the part number in the middle.
 - Do NOT include condition, grade, price, or OEM/aftermarket claims.
-- Ignore background clutter, rulers/cutting mats, and standalone price stickers.
+- The item is photographed alone: the bench, floor, wall or mat behind it is not part of the product,
+  and neither are rulers, cutting mats or standalone price stickers.
 - Output plain text on one line with no markdown, quotes, or explanations.`;
 
 interface AiResult {
@@ -59,32 +66,61 @@ export function cleanLine(text: string): string {
     .trim() ?? "";
 }
 
+export interface DescribeOpts {
+  detail?: "auto" | "low" | "high";
+  reasoning_effort?: string;
+  max_completion_tokens?: number;
+  /** Few-shot text from `exemplarBlock()`; appended to USER_PROMPT. */
+  exemplarText?: string;
+  /** Image/answer pairs from `exemplarImages()`, shown before the real image. */
+  shots?: Array<{ title: string; bytes: ArrayBuffer }>;
+}
+
+/** Prior image/answer turns, so the model sees the format demonstrated, not described. */
+function shotMessages(shots: DescribeOpts["shots"], detail: "auto" | "low" | "high") {
+  return (shots ?? []).flatMap((s) => [
+    {
+      role: "user",
+      content: [
+        { type: "text", text: "Identify the primary product in this image." },
+        {
+          type: "image_url",
+          image_url: { url: `data:image/jpeg;base64,${toBase64(s.bytes)}`, detail },
+        },
+      ],
+    },
+    { role: "assistant", content: s.title },
+  ]);
+}
+
 export async function describeImage(
   AI: Ai,
   jpeg: ArrayBuffer,
-  opts: { detail?: "auto" | "low" | "high" } = {},
+  opts: DescribeOpts = {},
 ): Promise<AiResult> {
+  const detail = opts.detail ?? "auto";
   const raw: any = await AI.run(MODEL as keyof AiModels, {
     messages: [
       { role: "system", content: SYSTEM_PROMPT },
+      // Exemplar images are deliberately sent at "low" detail: they teach the
+      // wording, and the only thing that needs full resolution is the new image.
+      ...shotMessages(opts.shots, "low"),
       {
         role: "user",
         content: [
-          { type: "text", text: USER_PROMPT },
+          { type: "text", text: USER_PROMPT + (opts.exemplarText ?? "") },
           {
             type: "image_url",
             image_url: {
               url: `data:image/jpeg;base64,${toBase64(jpeg)}`,
-              detail: opts.detail ?? "auto",
+              detail,
             },
           },
         ],
       },
     ],
-    // Measured: identification needs no deep reasoning, and 1024 completion
-    // tokens is ample for a one-line title.
-    reasoning_effort: "low",
-    max_completion_tokens: 1024,
+    reasoning_effort: opts.reasoning_effort ?? "low",
+    max_completion_tokens: opts.max_completion_tokens ?? 1024,
   } as any);
 
   const usage = raw?.usage ?? raw?.result?.usage;
@@ -159,4 +195,43 @@ export function capitalize(line: string): string {
       return lower.charAt(0).toUpperCase() + lower.slice(1);
     })
     .join(" ");
+}
+
+/**
+ * Split a finished title back into the `image_metadata` retrieval keys.
+ *
+ * The title is produced as {BRAND} {DESCRIPTION} {MODEL NUMBER}, with fields
+ * omitted when they aren't visible — so the brand slot is genuinely ambiguous
+ * on a 2-token title like "Control Module". The heuristic: a leading ALL-CAPS
+ * token is a brand; otherwise brand is only claimed when 3+ description tokens
+ * remain after removing the part number. When in doubt it returns null rather
+ * than guess, because a wrong brand poisons the exemplar corpus. Pass
+ * `knownBrands` (e.g. `SELECT DISTINCT brand FROM image_metadata`, lowercased)
+ * to resolve the mixed-case cases the heuristic has to decline.
+ */
+export function splitTitle(
+  line: string,
+  knownBrands?: Set<string>,
+): {
+  brand: string | null;
+  productType: string | null;
+  modelNumber: string | null;
+} {
+  const tokens = enforceFormat(line).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return { brand: null, productType: null, modelNumber: null };
+
+  let modelNumber: string | null = null;
+  if (tokens.length > 1 && isPartToken(tokens[tokens.length - 1])) {
+    modelNumber = tokens.pop()!;
+  }
+
+  let brand: string | null = null;
+  const first = tokens[0];
+  const known = first !== undefined && knownBrands?.has(first.toLowerCase()) === true;
+  if (first && (known || (first.length > 1 && first === first.toUpperCase() && /[A-Z]/.test(first)) || tokens.length >= 4)) {
+    brand = tokens.shift()!;
+  }
+
+  const productType = tokens.join(" ").toLowerCase() || null;
+  return { brand, productType, modelNumber };
 }

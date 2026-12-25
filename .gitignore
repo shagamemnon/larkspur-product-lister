@@ -2,3 +2,4 @@ node_modules/
 .wrangler/
 .dev.vars
 PROMPT_LOG.md
+__pycache__/
