@@ -13,6 +13,14 @@
   //   product:<Capitalized description>  final catalogue entry (value = ORIGINAL image)
   "kv_namespaces": [{ "binding": "PRODUCTS", "id": "4e5a68a25216421a8d5e1b60a8e3f8be" }],
 
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "product-lister-db",
+      "database_id": "280ba8da-d9d9-4087-80a2-f92506b53056"
+    }
+  ],
+
   // Workers AI has no local simulator — proxy to the real account under `wrangler dev`.
   "ai": { "binding": "AI", "remote": true },
 
