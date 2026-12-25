@@ -10,12 +10,13 @@ export const SYSTEM_PROMPT =
 export const USER_PROMPT = `Identify the primary product in this image for an e-commerce catalog listing.
 Inspect any visible logos, labels, stamps, text, and distinctive hardware or design features.
 Return ONLY a single line using this structure (omit any field that cannot be determined from the image):
-<Condition/OEM if visible> <Brand if visible> <Product Name> <Model or Part Number if visible>
+<Brand if visible> <Product Name> <Model or Part Number if visible>
 
 Rules:
 - Always include a concise, specific <Product Name> describing what the item is.
-- Transcribe any legible brand, model, or part number verbatim; never guess or invent a brand, model, part number, or OEM claim.
-- Only include condition (e.g. New, Used, OEM) if shown by packaging, tags, or clear wear.
+- Transcribe any legible brand, model, or part number verbatim; never guess or invent a brand, model or part number.
+- Put the brand first and the model or part number last; never put the part number in the middle.
+- Do NOT include condition, grade, price, or OEM/aftermarket claims.
 - Ignore background clutter, rulers/cutting mats, and standalone price stickers.
 - Output plain text on one line with no markdown, quotes, or explanations.`;
 
@@ -88,7 +89,7 @@ export async function describeImage(
 
   const usage = raw?.usage ?? raw?.result?.usage;
   return {
-    text: cleanLine(readText(raw)),
+    text: enforceFormat(cleanLine(readText(raw))),
     promptTokens: usage?.prompt_tokens,
     completionTokens: usage?.completion_tokens,
   };
@@ -102,13 +103,46 @@ export async function describeImage(
  * with both letters and digits, or a long digit run, or a hyphenated code.
  */
 export function hasPartNumber(line: string): boolean {
-  return line
-    .split(/\s+/)
-    .some(
-      (tok) =>
-        /^[A-Za-z0-9][A-Za-z0-9./-]{4,}$/.test(tok) &&
-        (/\d{4,}/.test(tok) || (/[A-Za-z]/.test(tok) && /\d/.test(tok) && /[-/.]/.test(tok))),
-    );
+  return line.split(/\s+/).some(isPartToken);
+}
+
+/** Words that must never survive into the title under the BRAND-DESC-MODEL format. */
+const CONDITION_WORDS = new Set([
+  "new", "used", "oem", "genuine", "original", "refurbished", "refurb",
+  "aftermarket", "nos", "preowned", "pre-owned", "second-hand", "secondhand",
+]);
+
+function isPartToken(tok: string): boolean {
+  return (
+    /^[A-Za-z0-9][A-Za-z0-9./-]{4,}$/.test(tok) &&
+    (/\d{4,}/.test(tok) || (/[A-Za-z]/.test(tok) && /\d/.test(tok) && /[-/.]/.test(tok)))
+  );
+}
+
+/**
+ * Enforce `{BRAND} {DESCRIPTION} {MODEL NUMBER IF KNOWN}`.
+ *
+ * The prompt asks for exactly this, but a vision model will occasionally lead
+ * with a condition word or drop the part number mid-sentence, so the shape is
+ * also enforced here rather than trusted:
+ *   - strip leading condition/OEM words,
+ *   - move the single part-number token to the end,
+ *   - leave everything else in the order the model produced it.
+ */
+export function enforceFormat(line: string): string {
+  let tokens = line.split(/\s+/).filter(Boolean);
+
+  while (tokens.length > 1 && CONDITION_WORDS.has(tokens[0].toLowerCase().replace(/[(),]/g, ""))) {
+    tokens = tokens.slice(1);
+  }
+
+  const partIdx = tokens.findIndex(isPartToken);
+  if (partIdx !== -1 && partIdx !== tokens.length - 1) {
+    const [part] = tokens.splice(partIdx, 1);
+    tokens.push(part);
+  }
+
+  return tokens.join(" ").replace(/\s+([,.;:])/g, "$1").trim();
 }
 
 /** Title Case the description for use as the KV key. */

@@ -37,6 +37,21 @@ curl -X POST 'https://product-lister-workflow.frank-6ac.workers.dev/api/ingest?w
 
 Every step retries 3× with exponential backoff.
 
+## Title format
+
+Every title is `{BRAND} {DESCRIPTION} {MODEL NUMBER IF KNOWN}`, with any field
+omitted when it isn't visible in the photo. The prompt asks for that order and
+`enforceFormat()` in `src/ai.ts` also enforces it after the fact: it strips
+leading condition/OEM words and moves a part-number token to the end if the
+model buried it mid-sentence.
+
+**One model, not several.** Cross-model fan-out is not worth it here: different
+vision models disagree on the wording of `{DESCRIPTION}`, which is unresolvable
+by voting, while the only field that actually goes wrong is the part number —
+and that is a resolution problem (`BZH` vs `BSH` at 768px), fixed by the 1600px
+OCR tier, not by a second model. If more certainty is needed, vote on the part
+number alone across two or three passes of the *same* model.
+
 ## Why these sizes
 
 Measured sweep against `@cf/qwen/qwen3.8-27b` on a stamped part number
