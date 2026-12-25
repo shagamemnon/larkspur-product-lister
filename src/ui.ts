@@ -1,18 +1,35 @@
-import type { ProductMeta } from "./types";
+import type { CatalogueItem } from "./db";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot", "'": "#39" }[c]};`);
 
 const kb = (n?: number) => (n == null ? "–" : n >= 1024 * 1024 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
-export function gallery(items: Array<{ key: string; meta?: ProductMeta }>): string {
+function editor({ row, description }: CatalogueItem): string {
+  if (!row) return '<p class="review">Untracked · Run backfill to enable review.</p>';
+  const status = row.approved_by_human ? `Approved · ${esc(row.reviewed_at ?? "")}` : "Awaiting review";
+  return `<div class="review"><p>${status}</p>
+    <details><summary>Edit description</summary>
+      <form class="editor" data-product="${esc(row.id)}">
+        <label>Description<textarea name="description" required>${esc(description)}</textarea></label>
+        ${row.published_description !== null ? `<small>AI wording: ${esc(row.ai_generated_description ?? "")}</small>` : ""}
+        <button type="submit" value="publish">Publish</button>
+        ${row.approved_by_human
+          ? '<button type="submit" value="revert" formnovalidate>Revert to AI wording</button>'
+          : '<button type="submit" value="approve" formnovalidate>Approve AI wording</button>'}
+        <output role="status"></output>
+      </form>
+    </details></div>`;
+}
+
+export function galleryResponse(items: CatalogueItem[], isAdmin: boolean): Response {
   const cards = items
-    .map(({ key, meta }) => {
-      const title = meta?.title ?? key.replace(/^product:/, "");
+    .map((item) => {
+      const { key, meta, description: title } = item;
       const src = `/image/${encodeURIComponent(key.replace(/^product:/, ""))}`;
       const facts = [
         meta?.sourceFormat && `${meta.sourceFormat.replace("image/", "")} ${meta.sourceWidth}×${meta.sourceHeight}`,
-        meta && `analysed @ ${meta.analysedEdge}px · ${kb(meta.analysedJpegBytes)}`,
+        meta?.analysedEdge && `analysed @ ${meta.analysedEdge}px · ${kb(meta.analysedJpegBytes)}`,
         meta?.promptTokens && `${meta.promptTokens} prompt tokens`,
         meta?.escalated && "OCR tier",
       ].filter(Boolean) as string[];
@@ -20,12 +37,13 @@ export function gallery(items: Array<{ key: string; meta?: ProductMeta }>): stri
   <a href="${src}" target="_blank"><img src="${src}" alt="${esc(title)}" loading="lazy"></a>
   <h2>${esc(title)}</h2>
   <p class="facts">${facts.map(esc).join(" · ")}</p>
-  <p class="meta">${esc(meta?.createdAt ?? "")}</p>
+  <p class="meta">${esc(meta?.createdAt ?? item.row?.date_added ?? "")}</p>
+  ${isAdmin ? editor(item) : !item.row ? '<p class="meta">Untracked</p>' : ""}
 </article>`;
     })
     .join("\n");
 
-  return `<!doctype html>
+  const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Product Lister — Workers AI catalogue</title>
@@ -52,18 +70,28 @@ export function gallery(items: Array<{ key: string; meta?: ProductMeta }>): stri
   .facts, .meta { margin:0 .85rem; color:var(--dim); font-size:.78rem }
   .meta { margin-top:.25rem; opacity:.7 }
   .empty { max-width:1200px; margin:0 auto; color:var(--dim) }
+  details { margin-top:.75rem } summary { cursor:pointer; width:fit-content }
+  .review { margin:.75rem .85rem 0; border-top:1px solid var(--line); padding-top:.5rem }
+  .review p, .review small, output { margin:0; color:var(--dim) }
+  .editor { border:0; padding:.6rem 0 0 }
+  .editor label, .editor small, output { display:block; width:100% }
+  textarea { display:block; width:100%; min-height:4.5em; resize:vertical; font:inherit }
+  .login, .backfill { margin-top:.75rem }
 </style></head><body>
 <header>
   <h1>Product <span>Lister</span></h1>
-  <p class="sub">POST an image of any major format → Cloudflare Images normalises it to JPEG
-    (1024px long edge, q82; 1600px OCR tier) → <code>@cf/qwen/qwen3.8-27b</code> writes the
-    catalogue title → Workers KV keyed by that title, holding the original image.</p>
+  <p class="sub">Upload a product image to generate its catalogue description.</p>
   <form id="f">
     <input type="file" id="file" accept="image/*" required>
     <label class="chk"><input type="checkbox" id="ocr"> tiny stamped text (1600px)</label>
     <button type="submit">Catalogue it</button>
     <p id="out"></p>
   </form>
+  ${!isAdmin ? `<details><summary>Admin sign-in</summary><form class="login" method="post" action="/admin/login">
+    <label>Admin secret <input type="password" name="secret" autocomplete="current-password" required></label>
+    <button>Sign in</button></form></details>`
+    : items.some(item => !item.row) ? `<form id="backfill" class="backfill">
+      <button>Backfill untracked products</button><output role="status"></output></form>` : ""}
 </header>
 ${items.length ? `<div class="grid">${cards}</div>` : `<p class="empty">No products catalogued yet — upload one above.</p>`}
 <script>
@@ -83,5 +111,47 @@ f.onsubmit=async e=>{
   btn.disabled=false;
 };
 </script>
+${isAdmin ? adminScript : ""}
 </body></html>`;
+  return new Response(html, {
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", vary: "Cookie" },
+  });
 }
+
+const adminScript = `<script>
+async function submitReview(event) {
+  const form = event.target;
+  if (!form.matches('.editor, #backfill')) return;
+  event.preventDefault();
+  const action = event.submitter?.value || 'publish';
+  const buttons = form.querySelectorAll('button');
+  const status = form.querySelector('output');
+  buttons.forEach(button => button.disabled = true);
+  try {
+    if (form.id === 'backfill') {
+      let cursor = '', total = 0;
+      do {
+        status.textContent = 'Checking products… ' + total + ' tracked.';
+        const response = await fetch('/api/admin/backfill' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { method: 'POST' });
+        if (!response.ok) throw new Error('Backfill interrupted. Sign in and retry to resume.');
+        const page = await response.json();
+        total += page.migrated + page.repaired;
+        cursor = page.cursor;
+      } while (cursor);
+    } else {
+      const url = '/api/admin/products/' + encodeURIComponent(form.dataset.product);
+      const publish = action === 'publish';
+      status.textContent = 'Saving…';
+      const response = await fetch(publish ? url : url + '/' + action, publish
+        ? { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description: form.elements.description.value }) }
+        : { method: 'POST' });
+      if (!response.ok) throw new Error((await response.json()).error || 'Could not save the review.');
+    }
+    location.reload();
+  } catch (error) {
+    status.textContent = error.message;
+    buttons.forEach(button => button.disabled = false);
+  }
+}
+document.addEventListener('submit', submitReview);
+</script>`;
