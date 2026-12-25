@@ -5,6 +5,7 @@ export interface Env {
   AI: Ai;
   IMAGES: ImagesBinding;
   LISTER: Workflow<ListerParams>;
+  DB: D1Database;
 }
 
 export interface ProductMeta {
