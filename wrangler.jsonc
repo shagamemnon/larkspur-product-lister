@@ -10,7 +10,7 @@
 
   // Single namespace, two prefixes:
   //   upload:<id>   staged original bytes handed to the workflow
-  //   product:<Capitalized description>  final catalogue entry (value = ORIGINAL image)
+  //   product:<uuid>   original image with ingest provenance; D1 owns the title
   "kv_namespaces": [{ "binding": "PRODUCTS", "id": "4e5a68a25216421a8d5e1b60a8e3f8be" }],
 
   "d1_databases": [

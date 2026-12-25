@@ -2,8 +2,8 @@
 
 POST an image of any major format → Cloudflare Images normalises it to JPEG →
 Workers AI (`@cf/qwen/qwen3.8-27b`) writes a one-line catalogue title → Workers KV
-stores the **original image** under that **Capitalized title** → a public
-`workers.dev` page lists every KV pair.
+stores the **original image** under `product:<uuid>`. D1 holds the AI wording and
+the published description shown in the public gallery.
 
 **Live:** https://product-lister-workflow.frank-6ac.workers.dev
 
@@ -13,10 +13,15 @@ stores the **original image** under that **Capitalized title** → a public
 | --- | --- | --- |
 | `POST` | `/api/ingest` | raw image body **or** `multipart/form-data` (`image` / `file` / `photo`). `?wait=1` holds the connection until the workflow settles; `?ocr=1` forces the 1600px tier. Returns `202 {instanceId}` otherwise. |
 | `GET` | `/api/status/:instanceId` | workflow status + output |
-| `GET` | `/api/products` | JSON of every KV pair + metadata |
-| `GET` | `/image/:title` | the original uploaded bytes for a product |
+| `GET` | `/api/products` | KV keys and ingest metadata, plus `final_description`, `published_description`, and `approved_by_human`. Use `final_description` for display. |
+| `GET` | `/image/:id` | Original uploaded bytes. Old title links also resolve. |
 | `GET` | `/` | public gallery (iterates all KV pairs) + upload form |
-| `DELETE` | `/image/:title` | remove a catalogue entry |
+| `DELETE` | `/image/:id` | Remove the original and its D1 record (admin). |
+| `POST` | `/admin/login` | Submit the `secret` form field to obtain an admin cookie. |
+| `PUT` | `/api/admin/products/:id` | Publish `{"description":"…"}` (admin). |
+| `POST` | `/api/admin/products/:id/approve` | Approve the original AI wording (admin). |
+| `POST` | `/api/admin/products/:id/revert` | Restore the AI wording and clear approval (admin). |
+| `POST` | `/api/admin/backfill` | Track one page of KV entries (admin). Pass the returned `cursor` as `?cursor=…` until it is null. |
 
 ```bash
 curl -X POST 'https://product-lister-workflow.frank-6ac.workers.dev/api/ingest?wait=1' \
@@ -32,18 +37,20 @@ curl -X POST 'https://product-lister-workflow.frank-6ac.workers.dev/api/ingest?w
 3. `identify-1600px-ocr` — only when the 1024px answer contains **no model/part
    number**, which is the signal a stamped code was too small to read. Skipped
    when `?ocr=1` already ran the 1600px tier first.
-4. `publish-to-kv` — `PRODUCTS.put("product:" + Title Case(line), originalBytes, {metadata})`.
-5. `cleanup-staging` — drops the staged upload key.
+4. `allocate-product-id` checkpoints a UUID. `publish-to-kv` stores the original under `product:<uuid>` with its ingest metadata.
+5. `record-in-d1` saves the AI description, image digest, dimensions and inference provenance.
+6. `cleanup-staging` — drops the staged upload key.
 
-Every step retries 3× with exponential backoff.
+Image processing and storage steps retry 3× with exponential backoff.
 
 ## Title format
 
-Every title is `{BRAND} {DESCRIPTION} {MODEL NUMBER IF KNOWN}`, with any field
+AI-generated titles follow `{BRAND} {DESCRIPTION} {MODEL NUMBER IF KNOWN}`, with any field
 omitted when it isn't visible in the photo. The prompt asks for that order and
 `enforceFormat()` in `src/ai.ts` also enforces it after the fact: it strips
 leading condition/OEM words and moves a part-number token to the end if the
-model buried it mid-sentence.
+model buried it mid-sentence. Human edits preserve casing and punctuation and accept
+1–300 characters after whitespace is normalized.
 
 **One model, not several.** Cross-model fan-out is not worth it here: different
 vision models disagree on the wording of `{DESCRIPTION}`, which is unresolvable
@@ -82,6 +89,18 @@ uploads above 24 MiB are rejected with `413`.
 ```bash
 npm install
 npm run typecheck
+npm test
+npx wrangler d1 migrations apply DB --local
 npx wrangler dev     # AI + Images bindings are remote:true (no local simulator)
-npx wrangler deploy
 ```
+
+For local review, set `ADMIN_SECRET` in `.dev.vars`. For deployment, apply the
+migrations with `npx wrangler d1 migrations apply DB --remote`, configure
+the Worker secret with `npx wrangler secret put ADMIN_SECRET`, and deploy with
+`npm run deploy`.
+
+Open **Admin sign-in** on the gallery and enter the shared secret. The browser
+keeps the admin cookie for eight hours. Choose **Backfill untracked products**
+to migrate existing images, then open **Edit description** on a card. Publishing
+or approving records the seeded Super Admin and the review time, and makes the
+wording eligible for prompt examples. Reverting removes that approval.

@@ -1,6 +1,7 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { DEFAULT_MAX_EDGE, OCR_MAX_EDGE, inspect, toJpeg } from "./images";
-import { capitalize, describeImage, hasPartNumber, MODEL } from "./ai";
+import { capitalize, describeImage, hasPartNumber, MODEL, PROMPT_VERSION } from "./ai";
+import { recordProduct, sha256 } from "./db";
 import type { Env, ProductMeta } from "./types";
 
 export interface ListerParams {
@@ -64,10 +65,14 @@ export class ProductListerWorkflow extends WorkflowEntrypoint<Env, ListerParams>
       }
     }
 
-    // 4 — publish: key = Capitalized product description, value = ORIGINAL image.
+    // Checkpoint the UUID before the first write so a retried put uses the same key.
+    const id = await step.do("allocate-product-id", async () => crypto.randomUUID());
+    // 4 — publish the original bytes with the AI provenance.
     const published = await step.do("publish-to-kv", retry, async () => {
       const title = capitalize(final.text);
-      const meta: ProductMeta = {
+      const meta = {
+        id,
+        promptVersion: PROMPT_VERSION,
         title,
         raw: final.text,
         contentType,
@@ -83,16 +88,28 @@ export class ProductListerWorkflow extends WorkflowEntrypoint<Env, ListerParams>
         model: MODEL,
         createdAt: new Date().toISOString(),
         instanceId: event.instanceId,
-      };
-      await this.env.PRODUCTS.put(`product:${title}`, await load(), { metadata: meta });
-      return meta;
+      } satisfies ProductMeta;
+      const bytes = await load();
+      const imageSha256 = await sha256(bytes);
+      await this.env.PRODUCTS.put(`product:${id}`, bytes, { metadata: meta });
+      return { ...meta, imageSha256 };
     });
+
+    const { imageSha256, ...meta } = published;
+    // An in-flight workflow may have checkpointed the old, title-keyed put.
+    // Those entries follow the same backfill path as other historical products.
+    if (meta.id) {
+      await step.do("record-in-d1", retry, async () => {
+        await recordProduct(this.env.DB, meta.id, meta.title, meta, imageSha256);
+        return true;
+      });
+    }
 
     await step.do("cleanup-staging", retry, async () => {
       await this.env.PRODUCTS.delete(uploadKey);
       return true;
     });
 
-    return published;
+    return meta;
   }
 }

@@ -3,11 +3,14 @@
  *   POST /api/ingest[?wait=1][&ocr=1]  raw image body or multipart/form-data
  *   GET  /api/status/:instanceId       workflow status + result
  *   GET  /api/products                 JSON listing of the KV catalogue
- *   GET  /image/:title                 the ORIGINAL uploaded image for a product
+ *   GET  /image/:id                    the ORIGINAL uploaded image for a product
  *   GET  /                             public gallery of every KV pair
  */
 
-import { gallery } from "./ui";
+import { galleryResponse } from "./ui";
+import { adminRequest, deleteImage, requireAdmin } from "./admin";
+import { getImage, listProducts, productsResponse } from "./db";
+import { json } from "./http";
 import type { Env, ProductMeta } from "./types";
 import { describeImage, USER_PROMPT } from "./ai";
 import { anchorBlock, confusionWarning, exemplarBlock, findCorrections, findRelatedExemplars } from "./exemplars";
@@ -16,12 +19,6 @@ import { toJpeg } from "./images";
 export { ProductListerWorkflow } from "./workflow";
 
 const MAX_BYTES = 24 * 1024 * 1024; // KV values cap at 25 MiB
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body, null, 2), {
-    status,
-    headers: { "content-type": "application/json; charset=utf-8" },
-  });
-
 /** Pull image bytes out of either a multipart form or a raw request body. */
 async function readUpload(
   req: Request,
@@ -89,18 +86,6 @@ async function ingest(req: Request, env: Env, url: URL): Promise<Response> {
   return json({ instanceId: instance.id, status: "running", statusUrl: `/api/status/${instance.id}` }, 202);
 }
 
-async function listProducts(env: Env) {
-  const items: Array<{ key: string; meta?: ProductMeta }> = [];
-  let cursor: string | undefined;
-  do {
-    const page = await env.PRODUCTS.list<ProductMeta>({ prefix: "product:", cursor, limit: 1000 });
-    for (const k of page.keys) items.push({ key: k.name, meta: k.metadata });
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor);
-  items.sort((a, b) => (b.meta?.createdAt ?? "").localeCompare(a.meta?.createdAt ?? ""));
-  return items;
-}
-
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -118,32 +103,18 @@ export default {
       }
     }
 
-    if (req.method === "GET" && path === "/api/products") {
-      const items = await listProducts(env);
-      return json({ count: items.length, products: items.map(({ key, meta }) => ({ key, ...meta })) });
-    }
+    if (path === "/admin/login" || path.startsWith("/api/admin/")) return adminRequest(req, env, url);
 
-    if (req.method === "GET" && path.startsWith("/image/")) {
-      const title = decodeURIComponent(path.slice("/image/".length));
-      const obj = await env.PRODUCTS.getWithMetadata<ProductMeta>(`product:${title}`, "arrayBuffer");
-      if (!obj.value) return new Response("not found", { status: 404 });
-      return new Response(obj.value, {
-        headers: {
-          "content-type": obj.metadata?.contentType || "application/octet-stream",
-          "cache-control": "public, max-age=300",
-        },
-      });
+    if (req.method === "GET" && path === "/api/products") return productsResponse(env);
+
+    if (path.startsWith("/image/")) {
+      if (req.method === "GET") return getImage(env, url);
+      if (req.method === "DELETE") return deleteImage(req, env, url);
     }
 
     if (req.method === "GET" && path === "/") {
-      return new Response(gallery(await listProducts(env)), {
-        headers: { "content-type": "text/html; charset=utf-8" },
-      });
-    }
-
-    if (req.method === "DELETE" && path.startsWith("/image/")) {
-      await env.PRODUCTS.delete(`product:${decodeURIComponent(path.slice("/image/".length))}`);
-      return json({ deleted: true });
+      const [items, isAdmin] = await Promise.all([listProducts(env), requireAdmin(req, env)]);
+      return galleryResponse(items, isAdmin);
     }
 
     if (req.method === "POST" && path === "/api/test") {

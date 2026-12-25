@@ -4,6 +4,9 @@ import { toBase64 } from "./images";
 
 export const MODEL = "@cf/qwen/qwen3.8-27b";
 
+// Bump when USER_PROMPT changes so approved examples retain their provenance.
+export const PROMPT_VERSION = "v2-appliance-part";
+
 export const SYSTEM_PROMPT =
   "You are a precise e-commerce cataloguer. Identify products strictly from visual evidence in the image.";
 
@@ -148,7 +151,7 @@ const CONDITION_WORDS = new Set([
   "aftermarket", "nos", "preowned", "pre-owned", "second-hand", "secondhand",
 ]);
 
-function isPartToken(tok: string): boolean {
+export function isPartToken(tok: string): boolean {
   return (
     /^[A-Za-z0-9][A-Za-z0-9./-]{4,}$/.test(tok) &&
     (/\d{4,}/.test(tok) || (/[A-Za-z]/.test(tok) && /\d/.test(tok) && /[-/.]/.test(tok)))
@@ -181,7 +184,7 @@ export function enforceFormat(line: string): string {
   return tokens.join(" ").replace(/\s+([,.;:])/g, "$1").trim();
 }
 
-/** Title Case the description for use as the KV key. */
+/** Title Case the AI description for the catalogue. */
 export function capitalize(line: string): string {
   const small = new Set(["and", "or", "for", "of", "with", "the", "a", "an", "in", "on", "to"]);
   return line
