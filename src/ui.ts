@@ -64,7 +64,6 @@ export function galleryResponse(items: CatalogueItem[], isAdmin: boolean): Respo
          background:var(--card); border:1px solid var(--line); border-radius:12px }
   button { background:var(--accent); border:0; color:#fff; font-weight:600; padding:.55rem 1.1rem;
            border-radius:8px; cursor:pointer } button[disabled]{ opacity:.5; cursor:wait }
-  label.chk { color:var(--dim); display:flex; gap:.4rem; align-items:center }
   #out { color:var(--dim); width:100%; margin:0; font-variant-numeric:tabular-nums }
   .grid { max-width:1200px; margin:0 auto; display:grid; gap:1rem;
           grid-template-columns:repeat(auto-fill,minmax(250px,1fr)) }
@@ -98,7 +97,6 @@ export function galleryResponse(items: CatalogueItem[], isAdmin: boolean): Respo
   <p class="sub">Upload a product image to generate its catalogue description.</p>
   <form id="f">
     <input type="file" id="file" accept="image/*" required>
-    <label class="chk"><input type="checkbox" id="ocr"> tiny stamped text (1600px)</label>
     <button type="submit">Catalogue it</button>
     <p id="out"></p>
   </form>
@@ -114,7 +112,7 @@ f.onsubmit=async e=>{
   const btn=f.querySelector('button'); btn.disabled=true;
   out.textContent='Uploading '+file.name+' ('+Math.round(file.size/1024)+' KB)…';
   try{
-    const r=await fetch('/api/ingest?wait=1'+(document.getElementById('ocr').checked?'&ocr=1':''),
+    const r=await fetch('/api/ingest?wait=1',
       {method:'POST',headers:{'content-type':file.type||'application/octet-stream'},body:file});
     const j=await r.json();
     out.textContent=j.title?('✓ '+j.title+' — reloading…'):('✗ '+(j.error||JSON.stringify(j)));
