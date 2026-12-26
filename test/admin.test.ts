@@ -31,23 +31,11 @@ beforeEach(async () => {
   await applyD1Migrations(bindings.DB, bindings.MIGRATIONS);
 });
 
-function request(path: string, method = "GET", cookie = "", data?: unknown) {
+function request(path: string, method = "GET", data?: unknown) {
   return exports.default.fetch(origin + path, {
-    method, headers: { cookie, "content-type": "application/json" },
+    method, headers: { "content-type": "application/json" },
     body: data === undefined ? undefined : JSON.stringify(data), redirect: "manual",
   });
-}
-
-async function signIn(secret = "local-test-secret") {
-  return exports.default.fetch(origin + "/admin/login", {
-    method: "POST", body: new URLSearchParams({ secret }), redirect: "manual",
-  });
-}
-
-async function session() {
-  const response = await signIn();
-  expect(response.status).toBe(303);
-  return response.headers.get("set-cookie")!.split(";")[0];
 }
 
 async function seed() {
@@ -94,50 +82,37 @@ it("records the winning AI pass after publishing bytes, including on a D1-step r
   }
 });
 
-describe("admin access", () => {
-  it("issues an opaque cookie and renders edit controls only for a valid session", async () => {
+describe("admin page", () => {
+  it("renders review controls on /admin and never on the public gallery", async () => {
     await seed();
-    expect((await signIn("wrong")).status).toBe(403);
-    const login = await signIn();
-    const cookie = login.headers.get("set-cookie")!;
-    expect(login.headers.get("location")).toBe("/");
-    expect(cookie).not.toContain("local-test-secret");
-    for (const flag of ["HttpOnly", "Secure", "SameSite=Strict", "Path=/"]) expect(cookie).toContain(flag);
-    for (const [value, admin] of [["", false], ["__Host-lister_admin=local-test-secret", false],
-      [cookie.split(";")[0], true]] as const) {
-      const page = await request("/", "GET", value);
+    for (const [path, admin] of [["/", false], ["/admin", true]] as const) {
+      const page = await request(path);
+      expect(page.status).toBe(200);
       expect(page.headers.get("cache-control")).toBe("no-store");
-      expect(page.headers.get("vary")).toBe("Cookie");
-      expect((await page.text()).includes("Approve AI wording")).toBe(admin);
+      const html = await page.text();
+      for (const control of [">Approve<", ">Revise<", 'class="editor"']) {
+        expect(html.includes(control)).toBe(admin);
+      }
+      expect(html).toContain(">Admin<");
     }
+    // The secret-based sign-in is gone: the portal is public.
+    expect((await request("/admin/login", "POST")).status).toBe(404);
+    expect(await (await request("/")).text()).not.toContain("Admin secret");
   });
 
-  it("checks the session on each write and fails closed if the secret is absent", async () => {
+  it("rejects a cross-origin write", async () => {
     const id = await seed();
-    const cookie = await session();
-    for (const [method, path] of [
-      ["PUT", "/api/admin/products/" + id], ["POST", "/api/admin/products/" + id + "/approve"],
-      ["POST", "/api/admin/products/" + id + "/revert"], ["POST", "/api/admin/backfill"],
-      ["DELETE", "/image/" + id],
-    ]) {
-      expect((await request(path, method)).status).toBe(403);
-      for (const secret of ["", undefined]) {
-        const response = await app.fetch(new Request(origin + path, { method, headers: { cookie } }),
-          { ...bindings, ADMIN_SECRET: secret });
-        expect(response.status).toBe(403);
-      }
-    }
-    expect((await app.fetch(new Request(origin + "/admin/login", { method: "POST", body: new URLSearchParams({ secret: "" }) }),
-      { ...bindings, ADMIN_SECRET: "" })).status).toBe(403);
+    const response = await exports.default.fetch(origin + "/api/admin/products/" + id + "/approve", {
+      method: "POST", headers: { origin: "https://evil.example" },
+    });
+    expect(response.status).toBe(403);
     expect(await row(id)).toMatchObject({ approved_by_human: 0 });
-    expect(await bindings.PRODUCTS.get("product:" + id, "arrayBuffer")).toEqual(bytes);
   });
 });
 
 describe("publish, approve and revert", () => {
   it("publishes human wording, preserves KV provenance and round-trips through the gallery, API and exemplar view", async () => {
     const id = await seed();
-    const cookie = await session();
     const path = "/api/admin/products/" + id;
     const title = "iFix <Module> & seal";
     expect((await row(id))).toMatchObject({
@@ -146,12 +121,12 @@ describe("publish, approve and revert", () => {
       ai_confidence_score: null,
     });
     expect(await exemplar(id)).toBeNull();
-    expect((await request(path + "/approve", "POST", cookie)).status).toBe(200);
+    expect((await request(path + "/approve", "POST")).status).toBe(200);
     expect(await row(id)).toMatchObject({ published_description: original, approved_by_human: 1,
       ai_confidence_score: 1 });
     expect(await exemplar(id)).toBe(original);
 
-    expect((await request(path, "PUT", cookie, { description: "  iFix  <Module>\n & seal  " })).status).toBe(200);
+    expect((await request(path, "PUT", { description: "  iFix  <Module>\n & seal  " })).status).toBe(200);
     // A replay of the workflow's D1 step must leave the gold label intact.
     await recordProduct(bindings.DB, id, original, meta, await sha256(bytes));
     expect(await row(id)).toMatchObject({ published_description: title, final_description: title, approved_by_human: 1,
@@ -167,11 +142,11 @@ describe("publish, approve and revert", () => {
     }
     expect(await (await request("/image/" + id)).arrayBuffer()).toEqual(bytes);
 
-    expect((await request(path + "/revert", "POST", cookie)).status).toBe(200);
+    expect((await request(path + "/revert", "POST")).status).toBe(200);
     expect(await row(id)).toMatchObject({ final_description: original, published_description: null, approved_by_human: 0,
       ai_confidence_score: null });
     expect(await exemplar(id)).toBeNull();
-    expect((await request("/image/" + id, "DELETE", cookie)).status).toBe(200);
+    expect((await request("/image/" + id, "DELETE")).status).toBe(200);
     expect(await row(id)).toBeNull();
     expect((await request("/image/" + id)).status).toBe(404);
   });
@@ -179,9 +154,8 @@ describe("publish, approve and revert", () => {
   it("keeps equal AI titles independent and requires a UUID for an ambiguous deletion", async () => {
     const first = await seed();
     const second = await seed();
-    const cookie = await session();
-    expect((await request("/image/" + encodeURIComponent(original), "DELETE", cookie)).status).toBe(409);
-    await request("/api/admin/products/" + first, "PUT", cookie, { description: "Human wording" });
+    expect((await request("/image/" + encodeURIComponent(original), "DELETE")).status).toBe(409);
+    await request("/api/admin/products/" + first, "PUT", { description: "Human wording" });
     expect(await exemplar(first)).toBe("Human wording");
     expect(await row(second)).toMatchObject({ final_description: original, approved_by_human: 0 });
     expect((await request("/image/" + first)).status).toBe(200);
@@ -191,13 +165,12 @@ describe("publish, approve and revert", () => {
   it("rejects invalid edits and unknown IDs without changing a product", async () => {
     const id = await seed();
     const path = "/api/admin/products/" + id;
-    const cookie = await session();
     for (const data of [null, {}, { description: 1 }, { description: " \n " }, { description: "a".repeat(301) }]) {
-      expect((await request(path, "PUT", cookie, data)).status).toBe(400);
+      expect((await request(path, "PUT", data)).status).toBe(400);
     }
     expect(normalizeDescription("🙂".repeat(300))).toBe("🙂".repeat(300));
     expect(await row(id)).toMatchObject({ final_description: original, approved_by_human: 0 });
-    expect((await request("/api/admin/products/" + crypto.randomUUID() + "/approve", "POST", cookie)).status).toBe(404);
+    expect((await request("/api/admin/products/" + crypto.randomUUID() + "/approve", "POST")).status).toBe(404);
   });
 });
 
@@ -211,11 +184,10 @@ describe("catalogue backfill", () => {
     expect(before.count).toBe(11);
     expect(await (await request("/")).text()).toContain("Untracked");
     let cursor: string | null = null;
-    const cookie = await session();
     let pages = 0;
     do {
       const url = "/api/admin/backfill" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
-      const result = await request(url, "POST", cookie);
+      const result = await request(url, "POST");
       expect(result.status).toBe(200);
       cursor = (await result.json<{ cursor: string | null }>()).cursor;
       pages++;
@@ -256,8 +228,7 @@ describe("catalogue backfill", () => {
       failure.mockRestore();
     }
     const { id } = (await bindings.DB.prepare("SELECT id FROM image_metadata WHERE image_key IS NOT NULL").first<{ id: string }>())!;
-    const cookie = await session();
-    await request("/api/admin/products/" + id, "PUT", cookie, { description: "Revised" });
+    await request("/api/admin/products/" + id, "PUT", { description: "Revised" });
     expect((await backfillPage(bindings)).migrated).toBe(1);
     expect(await backfillPage(bindings)).toMatchObject({ migrated: 0, repaired: 0 });
     expect(await exemplar(id)).toBe("Revised");

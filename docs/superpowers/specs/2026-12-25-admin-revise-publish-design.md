@@ -2,6 +2,13 @@
 
 Design doc — 2026-12-25
 
+> **Amended 2026-12-25:** the admin portal moved to a public `/admin` page at the
+> owner's request. `ADMIN_SECRET`, the sign-in form, the session cookie and
+> `requireAdmin` are gone, so every section below about auth is historical and the
+> anti-goal "the public gallery rendering edit controls to an anonymous visitor"
+> no longer holds — `/` stays read-only, but `/admin` is open to anyone who can
+> reach the Worker. The card controls are now **Approve** and **Revise**.
+
 ## Intent and why
 
 The AI-written catalogue title is right often enough to ship but wrong often

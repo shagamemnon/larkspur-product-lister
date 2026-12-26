@@ -16,8 +16,8 @@ the published description shown in the public gallery.
 | `GET` | `/api/products` | KV keys and ingest metadata, plus `final_description`, `published_description`, and `approved_by_human`. Use `final_description` for display. |
 | `GET` | `/image/:id` | Original uploaded bytes. Old title links also resolve. |
 | `GET` | `/` | public gallery (iterates all KV pairs) + upload form |
+| `GET` | `/admin` | the same gallery with the per-product review controls. Public — no sign-in. |
 | `DELETE` | `/image/:id` | Remove the original and its D1 record (admin). |
-| `POST` | `/admin/login` | Submit the `secret` form field to obtain an admin cookie. |
 | `PUT` | `/api/admin/products/:id` | Publish `{"description":"…"}` (admin). |
 | `POST` | `/api/admin/products/:id/approve` | Approve the original AI wording (admin). |
 | `POST` | `/api/admin/products/:id/revert` | Restore the AI wording and clear approval (admin). |
@@ -94,13 +94,13 @@ npx wrangler d1 migrations apply DB --local
 npx wrangler dev     # AI + Images bindings are remote:true (no local simulator)
 ```
 
-For local review, set `ADMIN_SECRET` in `.dev.vars`. For deployment, apply the
-migrations with `npx wrangler d1 migrations apply DB --remote`, configure
-the Worker secret with `npx wrangler secret put ADMIN_SECRET`, and deploy with
-`npm run deploy`.
+For deployment, apply the migrations with
+`npx wrangler d1 migrations apply DB --remote` and deploy with `npm run deploy`.
 
-Open **Admin sign-in** on the gallery and enter the shared secret. The browser
-keeps the admin cookie for eight hours. Choose **Backfill untracked products**
-to migrate existing images, then open **Edit description** on a card. Publishing
-or approving records the seeded Super Admin and the review time, and makes the
-wording eligible for prompt examples. Reverting removes that approval.
+Open **/admin** for the review portal. It is public: there is no sign-in and no
+admin secret, so anyone who can reach the Worker can publish a description.
+Choose **Backfill untracked products** to migrate existing images, then review a
+card with **Approve** (publish the AI wording as-is) or **Revise** (edit the
+wording, then **Publish revision**). Either records the seeded Super Admin and
+the review time, and makes the wording eligible for prompt examples. **Revert to
+AI wording** removes that approval.
