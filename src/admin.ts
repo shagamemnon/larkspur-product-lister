@@ -27,9 +27,10 @@ async function review(req: Request, db: D1Database, id: string, action?: string)
       if (!description) return json({ error: "Enter a description of 1 to 300 characters" }, 400);
     }
     // A human-reviewed title is the gold label: certainty is 1.0 (100%), whether
-    // the admin revised the wording or approved the model's as-is.
+    // the admin revised the wording or approved the model's as-is. Approve signs off on
+    // the latest revision when one exists, and otherwise on the model's wording.
     statement = db.prepare(`UPDATE image_metadata
-      SET published_description = COALESCE(?, ai_generated_description), approved_by_human = 1,
+      SET published_description = COALESCE(?, published_description, ai_generated_description), approved_by_human = 1,
           reviewed_by = ?, reviewed_at = datetime('now'),
           ai_confidence_score = 1.0 ${where}`).bind(description, SUPER_ADMIN, id);
   }

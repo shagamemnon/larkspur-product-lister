@@ -151,6 +151,21 @@ describe("publish, approve and revert", () => {
     expect((await request("/image/" + id)).status).toBe(404);
   });
 
+  it("approves the latest revision rather than reverting to the AI wording", async () => {
+    const id = await seed();
+    const path = "/api/admin/products/" + id;
+    const title = "Human wording";
+    expect((await request(path, "PUT", { description: title })).status).toBe(200);
+    expect((await request(path + "/approve", "POST")).status).toBe(200);
+    expect(await row(id)).toMatchObject({ published_description: title, final_description: title,
+      approved_by_human: 1, ai_confidence_score: 1 });
+    expect(await exemplar(id)).toBe(title);
+    // Revert still drops back to the model's wording, and a later approve signs off on that.
+    expect((await request(path + "/revert", "POST")).status).toBe(200);
+    expect((await request(path + "/approve", "POST")).status).toBe(200);
+    expect(await row(id)).toMatchObject({ published_description: original, approved_by_human: 1 });
+  });
+
   it("keeps equal AI titles independent and requires a UUID for an ambiguous deletion", async () => {
     const first = await seed();
     const second = await seed();
