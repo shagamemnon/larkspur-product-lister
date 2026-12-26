@@ -9,17 +9,21 @@ function editor({ row, description }: CatalogueItem): string {
   if (!row) return '<p class="review">Untracked · Run backfill to enable review.</p>';
   const status = row.approved_by_human ? `Approved · ${esc(row.reviewed_at ?? "")}` : "Awaiting review";
   return `<div class="review"><p>${status}</p>
-    <details><summary>Edit description</summary>
-      <form class="editor" data-product="${esc(row.id)}">
+    <form class="editor" data-product="${esc(row.id)}">
+      <div class="actions">
+        <button type="submit" value="approve" formnovalidate>Approve</button>
+        <button type="button" class="revise">Revise</button>
+        ${row.approved_by_human
+          ? '<button type="submit" value="revert" class="ghost" formnovalidate>Revert to AI wording</button>'
+          : ""}
+      </div>
+      <div class="revision" hidden>
         <label>Description<textarea name="description" required>${esc(description)}</textarea></label>
         ${row.published_description !== null ? `<small>AI wording: ${esc(row.ai_generated_description ?? "")}</small>` : ""}
-        <button type="submit" value="publish">Publish</button>
-        ${row.approved_by_human
-          ? '<button type="submit" value="revert" formnovalidate>Revert to AI wording</button>'
-          : '<button type="submit" value="approve" formnovalidate>Approve AI wording</button>'}
-        <output role="status"></output>
-      </form>
-    </details></div>`;
+        <button type="submit" value="publish">Publish revision</button>
+      </div>
+      <output role="status"></output>
+    </form></div>`;
 }
 
 export function galleryResponse(items: CatalogueItem[], isAdmin: boolean): Response {
@@ -70,16 +74,27 @@ export function galleryResponse(items: CatalogueItem[], isAdmin: boolean): Respo
   .facts, .meta { margin:0 .85rem; color:var(--dim); font-size:.78rem }
   .meta { margin-top:.25rem; opacity:.7 }
   .empty { max-width:1200px; margin:0 auto; color:var(--dim) }
-  details { margin-top:.75rem } summary { cursor:pointer; width:fit-content }
+  .bar { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem }
+  .badge { margin:0; padding:.25rem .6rem; border:1px solid var(--line); border-radius:999px;
+           background:var(--card); color:var(--dim); font-size:.8rem; font-weight:600;
+           letter-spacing:.04em; text-transform:uppercase; text-decoration:none; white-space:nowrap }
+  .badge.link:hover { color:var(--fg) }
+  .actions { display:flex; gap:.5rem; flex-wrap:wrap }
+  .revision { width:100%; margin-top:.6rem }
+  button.ghost { background:transparent; color:var(--dim); border:1px solid var(--line); font-weight:500 }
+  button.ghost:hover { color:var(--fg) }
   .review { margin:.75rem .85rem 0; border-top:1px solid var(--line); padding-top:.5rem }
   .review p, .review small, output { margin:0; color:var(--dim) }
   .editor { border:0; padding:.6rem 0 0 }
   .editor label, .editor small, output { display:block; width:100% }
   textarea { display:block; width:100%; min-height:4.5em; resize:vertical; font:inherit }
-  .login, .backfill { margin-top:.75rem }
+  .backfill { margin-top:.75rem }
 </style></head><body>
 <header>
-  <h1>Product <span>Lister</span></h1>
+  <div class="bar">
+    <h1>Product <span>Lister</span></h1>
+    ${isAdmin ? '<p class="badge">Admin</p>' : '<a class="badge link" href="/admin">Admin</a>'}
+  </div>
   <p class="sub">Upload a product image to generate its catalogue description.</p>
   <form id="f">
     <input type="file" id="file" accept="image/*" required>
@@ -87,11 +102,8 @@ export function galleryResponse(items: CatalogueItem[], isAdmin: boolean): Respo
     <button type="submit">Catalogue it</button>
     <p id="out"></p>
   </form>
-  ${!isAdmin ? `<details><summary>Admin sign-in</summary><form class="login" method="post" action="/admin/login">
-    <label>Admin secret <input type="password" name="secret" autocomplete="current-password" required></label>
-    <button>Sign in</button></form></details>`
-    : items.some(item => !item.row) ? `<form id="backfill" class="backfill">
-      <button>Backfill untracked products</button><output role="status"></output></form>` : ""}
+  ${isAdmin && items.some(item => !item.row) ? `<form id="backfill" class="backfill">
+    <button>Backfill untracked products</button><output role="status"></output></form>` : ""}
 </header>
 ${items.length ? `<div class="grid">${cards}</div>` : `<p class="empty">No products catalogued yet — upload one above.</p>`}
 <script>
@@ -154,4 +166,11 @@ async function submitReview(event) {
   }
 }
 document.addEventListener('submit', submitReview);
+document.addEventListener('click', event => {
+  const button = event.target.closest('.revise');
+  if (!button) return;
+  const revision = button.closest('.editor').querySelector('.revision');
+  revision.hidden = !revision.hidden;
+  if (!revision.hidden) revision.querySelector('textarea').focus();
+});
 </script>`;

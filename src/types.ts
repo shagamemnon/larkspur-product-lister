@@ -6,7 +6,6 @@ export interface Env {
   IMAGES: ImagesBinding;
   LISTER: Workflow<ListerParams>;
   DB: D1Database;
-  ADMIN_SECRET?: string;
 }
 
 export interface ProductMeta {

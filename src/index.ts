@@ -5,10 +5,11 @@
  *   GET  /api/products                 JSON listing of the KV catalogue
  *   GET  /image/:id                    the ORIGINAL uploaded image for a product
  *   GET  /                             public gallery of every KV pair
+ *   GET  /admin                        the same gallery with review controls
  */
 
 import { galleryResponse } from "./ui";
-import { adminRequest, deleteImage, requireAdmin } from "./admin";
+import { adminRequest, deleteImage } from "./admin";
 import { getImage, listProducts, productsResponse } from "./db";
 import { json } from "./http";
 import type { Env, ProductMeta } from "./types";
@@ -103,18 +104,17 @@ export default {
       }
     }
 
-    if (path === "/admin/login" || path.startsWith("/api/admin/")) return adminRequest(req, env, url);
+    if (path.startsWith("/api/admin/")) return adminRequest(req, env, url);
 
     if (req.method === "GET" && path === "/api/products") return productsResponse(env);
 
     if (path.startsWith("/image/")) {
       if (req.method === "GET") return getImage(env, url);
-      if (req.method === "DELETE") return deleteImage(req, env, url);
+      if (req.method === "DELETE") return deleteImage(env, url);
     }
 
-    if (req.method === "GET" && path === "/") {
-      const [items, isAdmin] = await Promise.all([listProducts(env), requireAdmin(req, env)]);
-      return galleryResponse(items, isAdmin);
+    if (req.method === "GET" && (path === "/" || path === "/admin")) {
+      return galleryResponse(await listProducts(env), path === "/admin");
     }
 
     if (req.method === "POST" && path === "/api/test") {

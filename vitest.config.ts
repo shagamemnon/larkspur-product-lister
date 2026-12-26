@@ -11,7 +11,7 @@ export default defineConfig({
       workflows: { LISTER: { name: "product-lister-pipeline", className: "ProductListerWorkflow" } },
       kvNamespaces: ["PRODUCTS"],
       d1Databases: ["DB"],
-      bindings: { MIGRATIONS: await readD1Migrations("./migrations"), ADMIN_SECRET: "local-test-secret" },
+      bindings: { MIGRATIONS: await readD1Migrations("./migrations") },
     },
   })],
 });
