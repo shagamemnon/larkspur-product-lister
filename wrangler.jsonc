@@ -11,13 +11,13 @@
   // Single namespace, two prefixes:
   //   upload:<id>   staged original bytes handed to the workflow
   //   product:<uuid>   original image with ingest provenance; D1 owns the title
-  "kv_namespaces": [{ "binding": "PRODUCTS", "id": "4e5a68a25216421a8d5e1b60a8e3f8be" }],
+  "kv_namespaces": [{ "binding": "PRODUCTS", "id": "0fb59e7615474b42800691599d52669c" }],
 
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "product-lister-db",
-      "database_id": "280ba8da-d9d9-4087-80a2-f92506b53056"
+      "database_id": "710e54e8-7c58-41ef-aa34-7020ceb57789"
     }
   ],
 
