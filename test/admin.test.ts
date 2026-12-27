@@ -90,10 +90,11 @@ describe("admin page", () => {
       expect(page.status).toBe(200);
       expect(page.headers.get("cache-control")).toBe("no-store");
       const html = await page.text();
-      for (const control of [">Approve<", ">Revise<", 'class="editor"']) {
+      // Review and upload controls are admin-only; the public gallery is read-only.
+      for (const control of [">Approve<", ">Revise<", 'class="editor"', 'id="dropzone"', 'type="file"', "/api/ingest"]) {
         expect(html.includes(control)).toBe(admin);
       }
-      expect(html).toContain(">Admin<");
+      expect(html).toContain(admin ? '<a class="badge link" href="/">' : '<a class="badge link" href="/admin">');
     }
     // The secret-based sign-in is gone: the portal is public.
     expect((await request("/admin/login", "POST")).status).toBe(404);
@@ -149,6 +150,21 @@ describe("publish, approve and revert", () => {
     expect((await request("/image/" + id, "DELETE")).status).toBe(200);
     expect(await row(id)).toBeNull();
     expect((await request("/image/" + id)).status).toBe(404);
+  });
+
+  it("approves the latest revision rather than reverting to the AI wording", async () => {
+    const id = await seed();
+    const path = "/api/admin/products/" + id;
+    const title = "Human wording";
+    expect((await request(path, "PUT", { description: title })).status).toBe(200);
+    expect((await request(path + "/approve", "POST")).status).toBe(200);
+    expect(await row(id)).toMatchObject({ published_description: title, final_description: title,
+      approved_by_human: 1, ai_confidence_score: 1 });
+    expect(await exemplar(id)).toBe(title);
+    // Revert still drops back to the model's wording, and a later approve signs off on that.
+    expect((await request(path + "/revert", "POST")).status).toBe(200);
+    expect((await request(path + "/approve", "POST")).status).toBe(200);
+    expect(await row(id)).toMatchObject({ published_description: original, approved_by_human: 1 });
   });
 
   it("keeps equal AI titles independent and requires a UUID for an ambiguous deletion", async () => {

@@ -6,9 +6,10 @@
  *   GET  /image/:id                    the ORIGINAL uploaded image for a product
  *   GET  /                             public gallery of every KV pair
  *   GET  /admin                        the same gallery with review controls
+ *   GET  /font/:file                   the subsetted Gotham wordmark face
  */
 
-import { galleryResponse } from "./ui";
+import { FONT_PATH, fontResponse, galleryResponse } from "./ui";
 import { adminRequest, deleteImage } from "./admin";
 import { getImage, listProducts, productsResponse } from "./db";
 import { json } from "./http";
@@ -112,6 +113,8 @@ export default {
       if (req.method === "GET") return getImage(env, url);
       if (req.method === "DELETE") return deleteImage(env, url);
     }
+
+    if (req.method === "GET" && path === FONT_PATH) return fontResponse();
 
     if (req.method === "GET" && (path === "/" || path === "/admin")) {
       return galleryResponse(await listProducts(env), path === "/admin");
