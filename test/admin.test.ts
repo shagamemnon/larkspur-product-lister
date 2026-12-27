@@ -90,10 +90,11 @@ describe("admin page", () => {
       expect(page.status).toBe(200);
       expect(page.headers.get("cache-control")).toBe("no-store");
       const html = await page.text();
-      for (const control of [">Approve<", ">Revise<", 'class="editor"']) {
+      // Review and upload controls are admin-only; the public gallery is read-only.
+      for (const control of [">Approve<", ">Revise<", 'class="editor"', 'id="dropzone"', 'type="file"', "/api/ingest"]) {
         expect(html.includes(control)).toBe(admin);
       }
-      expect(html).toContain(">Admin<");
+      expect(html).toContain(admin ? '<a class="badge link" href="/">' : '<a class="badge link" href="/admin">');
     }
     // The secret-based sign-in is gone: the portal is public.
     expect((await request("/admin/login", "POST")).status).toBe(404);

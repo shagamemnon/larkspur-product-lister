@@ -8,6 +8,9 @@
   "observability": { "enabled": true },
   "workers_dev": true,
 
+  // The subsetted Gotham header face ships with the Worker as a binary module.
+  "rules": [{ "type": "Data", "globs": ["**/*.woff2"] }],
+
   // Single namespace, two prefixes:
   //   upload:<id>   staged original bytes handed to the workflow
   //   product:<uuid>   original image with ingest provenance; D1 owns the title
