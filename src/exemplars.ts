@@ -13,6 +13,8 @@
  *   exemplarBlock()  — retrieved near-neighbours, which need a hint to find.
  */
 
+import { hasPartNumber, splitTitle } from "./ai";
+
 export interface ExemplarRow {
   id: string;
   image_key: string | null;
@@ -332,4 +334,108 @@ export async function exemplarImages(
     if (bytes) out.push({ title: e.title, bytes });
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * Ingest-path glue
+ *
+ * findRelatedExemplars() needs a hint, and on a fresh upload the only text
+ * that exists is the first pass's own answer. These two functions turn that
+ * answer into the hint and score how complete it is, so the workflow can tell
+ * whether a retrieval-augmented second pass actually improved anything.
+ * ------------------------------------------------------------------ */
+
+/** Lowercase, strip punctuation, pad — so ` includes(" ice bin auger ") ` is word-safe. */
+function normalise(line: string): string {
+  return ` ${line.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim()} `;
+}
+
+/** The longest vocabulary term that appears in the line, or null. */
+function longestMatch(haystack: string, terms: Array<[string, string]>): string | null {
+  let best: string | null = null;
+  let bestLen = 0;
+  for (const [term, value] of terms) {
+    const t = term.toLowerCase().trim();
+    if (t.length > 1 && haystack.includes(` ${t} `) && t.length > bestLen) {
+      best = value;
+      bestLen = t.length;
+    }
+  }
+  return best;
+}
+
+/**
+ * Turn a first-pass title into a `RelatedHint` by matching it against the
+ * closed vocabularies in D1.
+ *
+ * `keywords` would ideally be OCR fragments read off the new image; at this
+ * point in the workflow the first pass's own tokens are the closest thing
+ * available, and they feed only the FTS fallback, which runs after the
+ * structured match and is capped by the same `limit`.
+ */
+export async function deriveHint(db: D1Database, line: string): Promise<RelatedHint> {
+  const [appliances, parts, brands] = await Promise.all([
+    db.prepare(`SELECT appliance, synonyms FROM appliance_vocabulary`)
+      .all<{ appliance: string; synonyms: string }>(),
+    db.prepare(`SELECT part_noun, appliance, canonical_phrase, synonyms FROM part_vocabulary`)
+      .all<{ part_noun: string; appliance: string | null; canonical_phrase: string; synonyms: string }>(),
+    db.prepare(`SELECT token FROM brand_vocabulary WHERE is_brand = 1`)
+      .all<{ token: string }>(),
+  ]);
+
+  const haystack = normalise(line);
+
+  // [term to look for, value to return when it matches]
+  const applianceTerms: Array<[string, string]> = [];
+  for (const row of appliances.results ?? []) {
+    applianceTerms.push([row.appliance, row.appliance]);
+    for (const syn of parseJsonArray(row.synonyms)) applianceTerms.push([syn, row.appliance]);
+  }
+
+  const partTerms: Array<[string, string]> = [];
+  const partAppliance = new Map<string, string | null>();
+  for (const row of parts.results ?? []) {
+    partAppliance.set(row.part_noun, row.appliance);
+    partTerms.push([row.part_noun, row.part_noun]);
+    partTerms.push([row.canonical_phrase, row.part_noun]);
+    for (const syn of parseJsonArray(row.synonyms)) partTerms.push([syn, row.part_noun]);
+  }
+
+  const partNoun = longestMatch(haystack, partTerms);
+  // A part noun implies its appliance, but only when the line didn't name one:
+  // the line is evidence about this image, the vocabulary is a prior.
+  const appliance = longestMatch(haystack, applianceTerms) ?? (partNoun ? partAppliance.get(partNoun) ?? null : null);
+
+  const knownBrands = new Set((brands.results ?? []).map((b) => b.token.toLowerCase()));
+  const { brand: claimed, modelNumber } = splitTitle(line, knownBrands);
+
+  // splitTitle claims the leading token as a brand once 4+ description tokens
+  // remain, which on a brandless answer like "Refrigerator Crisper Drawer
+  // Glass Cover Shelf" hands back "Refrigerator". Keep only a brand that is in
+  // brand_vocabulary or is written as a logo would be (ALL CAPS): a guessed
+  // brand both poisons the exemplar match and, through titleScore(), makes a
+  // longer wrong answer outrank a shorter right one.
+  const brand =
+    claimed &&
+    (knownBrands.has(claimed.toLowerCase()) ||
+      (claimed.length > 1 && claimed === claimed.toUpperCase() && /[A-Z]/.test(claimed)))
+      ? claimed
+      : null;
+
+  const keywords = haystack.trim().split(" ").filter((t) => t.length > 1);
+  if (modelNumber) keywords.push(modelNumber);
+
+  return { appliance, partNoun, brand, keywords };
+}
+
+/**
+ * How many of the three title fields a line carries: brand, appliance,
+ * part/model number.
+ *
+ * The 48-image ground truth missed brand on 45 answers and the appliance word
+ * on 36, so this is the number the anchors and exemplars exist to raise — and
+ * the test for whether the second pass earned its tokens.
+ */
+export function titleScore(line: string, hint: RelatedHint): number {
+  return (hint.brand ? 1 : 0) + (hint.appliance ? 1 : 0) + (hasPartNumber(line) ? 1 : 0);
 }

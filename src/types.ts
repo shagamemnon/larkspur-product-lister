@@ -26,6 +26,8 @@ export interface ProductMeta {
   analysedJpegBytes: number;
   promptTokens?: number;
   escalated: boolean;
+  /** The accepted title came from the retrieval-augmented pass. */
+  retrieved?: boolean;
   model: string;
   createdAt: string;
   instanceId: string;

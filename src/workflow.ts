@@ -1,7 +1,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { DEFAULT_MAX_EDGE, OCR_MAX_EDGE, inspect, toJpeg } from "./images";
-import { capitalize, describeImage, hasPartNumber, MODEL, PROMPT_VERSION } from "./ai";
+import { capitalize, describeImage, MODEL, PROMPT_VERSION } from "./ai";
 import { recordProduct, sha256 } from "./db";
+import { anchorBlock } from "./exemplars";
 import type { Env, ProductMeta } from "./types";
 
 export interface ListerParams {
@@ -36,55 +37,37 @@ export class ProductListerWorkflow extends WorkflowEntrypoint<Env, ListerParams>
       return info;
     });
 
-    // 2 — first identification pass. 1024px long edge, JPEG q82 (the measured
-    // accuracy/cost sweet spot); 1600px straight away when the caller already
-    // knows the photo has tiny stamped text.
-    const firstEdge = ocr ? OCR_MAX_EDGE : DEFAULT_MAX_EDGE;
-    const first = await step.do(`identify-${firstEdge}px`, retry, async () => {
-      const jpeg = await toJpeg(this.env.IMAGES, await load(), firstEdge);
-      const out = await describeImage(this.env.AI, jpeg.bytes);
+    // Supply catalogue guidance before the single identification pass.
+    const anchors = await step.do("build-anchors", retry, async () => anchorBlock(this.env.DB));
+
+    const edge = ocr ? OCR_MAX_EDGE : DEFAULT_MAX_EDGE;
+    const identification = await step.do(`identify-${edge}px`, retry, async () => {
+      const jpeg = await toJpeg(this.env.IMAGES, await load(), edge);
+      const out = await describeImage(this.env.AI, jpeg.bytes, { exemplarText: anchors });
       if (!out.text) throw new Error("model returned an empty line");
       return { ...out, maxEdge: jpeg.maxEdge, jpegBytes: jpeg.bytes.byteLength };
     });
 
-    // 3 — escalate to the OCR tier when the 1024px pass found no model/part
-    // number: that is the signal that a stamped code was too small to read.
-    // 2048px is deliberately not attempted — it cost 3.5x the tokens of 1024px
-    // in the sweep with no accuracy gain over 1600px.
-    let final = first;
-    let escalated = false;
-    if (!ocr && !hasPartNumber(first.text)) {
-      const second = await step.do(`identify-${OCR_MAX_EDGE}px-ocr`, retry, async () => {
-        const jpeg = await toJpeg(this.env.IMAGES, await load(), OCR_MAX_EDGE);
-        const out = await describeImage(this.env.AI, jpeg.bytes, { detail: "high" });
-        return { ...out, maxEdge: jpeg.maxEdge, jpegBytes: jpeg.bytes.byteLength };
-      });
-      if (second.text && hasPartNumber(second.text)) {
-        final = second;
-        escalated = true;
-      }
-    }
-
-    // Checkpoint the UUID before the first write so a retried put uses the same key.
     const id = await step.do("allocate-product-id", async () => crypto.randomUUID());
-    // 4 — publish the original bytes with the AI provenance.
+    // Publish the original bytes with the AI provenance.
     const published = await step.do("publish-to-kv", retry, async () => {
-      const title = capitalize(final.text);
+      const title = capitalize(identification.text);
       const meta = {
         id,
         promptVersion: PROMPT_VERSION,
         title,
-        raw: final.text,
+        raw: identification.text,
         contentType,
         filename,
         sourceFormat: probe.format,
         sourceWidth: probe.width,
         sourceHeight: probe.height,
         sourceBytes: probe.fileSize,
-        analysedEdge: final.maxEdge,
-        analysedJpegBytes: final.jpegBytes,
-        promptTokens: final.promptTokens,
-        escalated,
+        analysedEdge: identification.maxEdge,
+        analysedJpegBytes: identification.jpegBytes,
+        promptTokens: identification.promptTokens,
+        escalated: false,
+        retrieved: false,
         model: MODEL,
         createdAt: new Date().toISOString(),
         instanceId: event.instanceId,

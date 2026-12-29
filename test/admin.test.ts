@@ -6,6 +6,7 @@ import { normalizeDescription } from "../src/admin";
 import { backfillPage } from "../src/backfill";
 import { MODEL, PROMPT_VERSION } from "../src/ai";
 import { recordProduct, sha256 } from "../src/db";
+import { deriveHint, titleScore } from "../src/exemplars";
 import type { Env } from "../src/types";
 
 declare global {
@@ -53,7 +54,10 @@ function exemplar(id: string) {
   return bindings.DB.prepare("SELECT title FROM prompt_exemplars WHERE id = ?").bind(id).first("title");
 }
 
-it("records the winning AI pass after publishing bytes, including on a D1-step retry", async () => {
+it.each([
+  { ocr: false, edge: 1024 },
+  { ocr: true, edge: 1600 },
+])("saves an incomplete title from the single $edge px pass across a D1 retry", async ({ ocr, edge }) => {
   const instanceId = crypto.randomUUID();
   const uploadKey = "upload:" + instanceId;
   await bindings.PRODUCTS.put(uploadKey, bytes);
@@ -61,19 +65,18 @@ it("records the winning AI pass after publishing bytes, including on a D1-step r
   try {
     await run.modify(async m => {
       await m.mockStepResult({ name: "probe-source" }, { width: 500, height: 300, format: "image/png" });
-      await m.mockStepResult({ name: "identify-1024px" }, { text: "Control module", maxEdge: 1024, jpegBytes: 100 });
-      await m.mockStepResult({ name: "identify-1600px-ocr" }, { text: original, maxEdge: 1600, jpegBytes: 220 });
+      await m.mockStepResult({ name: `identify-${edge}px` }, { text: "Control module", maxEdge: edge, jpegBytes: 100 });
       await m.disableRetryDelays();
       await m.mockStepError({ name: "record-in-d1" }, new Error("transient database error"), 1);
     });
-    await bindings.LISTER.create({ id: instanceId, params: { uploadKey, contentType: "image/png" } });
+    await bindings.LISTER.create({ id: instanceId, params: { uploadKey, contentType: "image/png", ocr } });
     await run.waitForStatus("complete");
     const output = await run.getOutput() as { id: string };
-    expect(output).toMatchObject({ title: original, escalated: true, analysedEdge: 1600 });
+    expect(output).toMatchObject({ title: "Control Module", escalated: false, retrieved: false, analysedEdge: edge });
     expect(await row(output.id)).toMatchObject({
       image_key: "product:" + output.id, image_sha256: await sha256(bytes),
-      ai_generated_description: original, ai_model: MODEL, prompt_version: PROMPT_VERSION,
-      analysed_edge: 1600, model_number: "BSH-00611321", approved_by_human: 0,
+      ai_generated_description: "Control Module", ai_model: MODEL, prompt_version: PROMPT_VERSION,
+      analysed_edge: edge, model_number: null, approved_by_human: 0,
     });
     expect((await bindings.PRODUCTS.list()).keys.map(k => k.name)).toEqual(["product:" + output.id]);
     expect(await bindings.PRODUCTS.get("product:" + output.id, "arrayBuffer")).toEqual(bytes);
@@ -249,5 +252,42 @@ describe("catalogue backfill", () => {
     expect(await backfillPage(bindings)).toMatchObject({ migrated: 0, repaired: 0 });
     expect(await exemplar(id)).toBe("Revised");
     expect((await bindings.PRODUCTS.list()).keys.map(k => k.name)).toEqual(["product:" + id]);
+  });
+});
+
+describe("retrieval hint and the second-pass gate", () => {
+  it("does not let a brandless, longer answer outrank a shorter correct one", async () => {
+    const right = "Refrigerator Glass Shelf";
+    // The measured glass-shelf regression: pass 2 pulled in a near-neighbour's
+    // head noun. splitTitle() claims a brand once 4+ description tokens remain,
+    // so before deriveHint() validated it, this scored 2 against the correct
+    // answer's 1 and was accepted.
+    const wrong = "Refrigerator Crisper Drawer Glass Cover Shelf";
+
+    const rightHint = await deriveHint(bindings.DB, right);
+    const wrongHint = await deriveHint(bindings.DB, wrong);
+
+    expect(rightHint).toMatchObject({ appliance: "refrigerator", partNoun: "glass shelf", brand: null });
+    expect(wrongHint.brand).toBe(null);
+    expect(titleScore(wrong, wrongHint)).not.toBeGreaterThan(titleScore(right, rightHint));
+  });
+
+  it("keeps a brand it can justify, from the vocabulary or from ALL CAPS", async () => {
+    // "GE" is in brand_vocabulary; "BOSCH" is not, but is written as a logo is.
+    for (const [line, brand] of [
+      ["GE Profile Dryer Control Panel 100720539", "GE"],
+      ["BOSCH Control Module BSH-00611321", "BOSCH"],
+    ] as const) {
+      const hint = await deriveHint(bindings.DB, line);
+      expect(hint.brand).toBe(brand);
+      expect(titleScore(line, hint)).toBe(3 - (hint.appliance ? 0 : 1));
+    }
+  });
+
+  it("infers the appliance from the part noun only when the line names none", async () => {
+    // part_vocabulary maps "ice bin auger" to refrigerator.
+    expect((await deriveHint(bindings.DB, "Ice Bin Auger")).appliance).toBe("refrigerator");
+    // An explicit appliance in the line wins over the vocabulary's prior.
+    expect((await deriveHint(bindings.DB, "Freezer Ice Bin Auger")).appliance).toBe("freezer");
   });
 });
