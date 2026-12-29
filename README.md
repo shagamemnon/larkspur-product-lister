@@ -18,10 +18,10 @@ the published description shown in the public gallery.
 | `GET` | `/` | public gallery (iterates all KV pairs) + upload form |
 | `GET` | `/admin` | the same gallery with the per-product review controls. Public — no sign-in. |
 | `DELETE` | `/image/:id` | Remove the original and its D1 record (admin). |
-| `PUT` | `/api/admin/products/:id` | Publish `{"description":"…"}` (admin). |
-| `POST` | `/api/admin/products/:id/approve` | Approve the original AI wording (admin). |
-| `POST` | `/api/admin/products/:id/revert` | Restore the AI wording and clear approval (admin). |
-| `POST` | `/api/admin/backfill` | Track one page of KV entries (admin). Pass the returned `cursor` as `?cursor=…` until it is null. |
+| `PUT` | `/admin/api/products/:id` | Publish `{"description":"…"}` (admin). |
+| `POST` | `/admin/api/products/:id/approve` | Approve the original AI wording (admin). |
+| `POST` | `/admin/api/products/:id/revert` | Restore the AI wording and clear approval (admin). |
+| `POST` | `/admin/api/backfill` | Track one page of KV entries (admin). Pass the returned `cursor` as `?cursor=…` until it is null. |
 
 ```bash
 curl -X POST 'https://product-lister-workflow.frank-6ac.workers.dev/api/ingest?wait=1' \

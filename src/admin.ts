@@ -42,10 +42,10 @@ export async function adminRequest(req: Request, env: Env, url: URL): Promise<Re
   if (req.headers.has("origin") && req.headers.get("origin") !== url.origin) {
     return json({ error: "Invalid request origin" }, 403);
   }
-  if (url.pathname === "/api/admin/backfill" && req.method === "POST") {
+  if (url.pathname === "/admin/api/backfill" && req.method === "POST") {
     return json(await backfillPage(env, url.searchParams.get("cursor") || undefined));
   }
-  const match = /^\/api\/admin\/products\/([^/]+)(?:\/(approve|revert))?$/.exec(url.pathname);
+  const match = /^\/admin\/api\/products\/([^/]+)(?:\/(approve|revert))?$/.exec(url.pathname);
   if (match && isUuid(match[1]) && req.method === (match[2] ? "POST" : "PUT")) {
     return review(req, env.DB, match[1], match[2]);
   }
