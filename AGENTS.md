@@ -5,7 +5,7 @@ Workers AI (`@cf/qwen/qwen3.8-27b`) writes a one-line catalogue title → Worker
 stores the **original image** under `product:<uuid>`. D1 holds the AI wording and
 the published description shown in the public gallery.
 
-**Live:** https://product-lister-workflow.frank-6ac.workers.dev
+**Live:** https://product-lister-workflow.jacobs-7c7.workers.dev
 
 ## Endpoints
 
@@ -24,7 +24,7 @@ the published description shown in the public gallery.
 | `POST` | `/admin/api/backfill` | Track one page of KV entries (admin). Pass the returned `cursor` as `?cursor=…` until it is null. |
 
 ```bash
-curl -X POST 'https://product-lister-workflow.frank-6ac.workers.dev/api/ingest?wait=1' \
+curl -X POST 'https://product-lister-workflow.jacobs-7c7.workers.dev/api/ingest?wait=1' \
   -H 'content-type: image/jpeg' --data-binary @part.jpg
 # {"title":"BOSCH Control Module BSH-00611321", "analysedEdge":1024, ...}
 ```
