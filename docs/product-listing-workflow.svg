@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="744" height="592" viewBox="0 0 744 592"
+     role="img" aria-labelledby="title description">
+  <title id="title">Product listing workflow</title>
+  <desc id="description">Steps 1 through 7 run from top to bottom. Steps 6 and 7 also point back to step 3.</desc>
+  <defs>
+    <path id="arrowhead" d="M-5 -7 0 0 5 -7Z" fill="#526761"/>
+    <style>
+      text { font-family: system-ui, sans-serif; font-size: 17px; fill: #182c26; text-anchor: middle; }
+      .card { fill: #fff; stroke: #aebdb6; }
+      .link { fill: none; stroke: #526761; stroke-width: 2; }
+    </style>
+  </defs>
+  <rect width="744" height="592" rx="12" fill="#f1f5f2"/>
+  <g id="step-A">
+    <rect x="24" y="20" width="640" height="46" rx="8" class="card"/>
+    <text x="344" y="49">1 · Admin uploads product image to Cloudflare KV</text>
+  </g>
+  <path class="link" d="M344 66V88"/>
+  <use href="#arrowhead" transform="translate(344 88)"/>
+
+  <g id="step-B">
+    <rect x="24" y="89" width="640" height="69" rx="8" class="card"/>
+    <text x="344" y="118">2 · Cloudflare Images converts to JPEG,</text>
+    <text x="344" y="141">1024px long edge, lossy compression</text>
+  </g>
+  <path class="link" d="M344 158V180"/>
+  <use href="#arrowhead" transform="translate(344 180)"/>
+
+  <g id="step-C">
+    <rect x="24" y="181" width="640" height="46" rx="8" class="card"/>
+    <text x="344" y="210">3 · Workers query D1 for prior image-to-text translations</text>
+  </g>
+  <path class="link" d="M344 227V249"/>
+  <use href="#arrowhead" transform="translate(344 249)"/>
+
+  <g id="step-D">
+    <rect x="24" y="250" width="640" height="69" rx="8" fill="#244c40"/>
+    <text x="344" y="279" style="fill: #fff">4 · Workers send Qwen the transformed image plus a static prompt</text>
+    <text x="344" y="302" style="fill: #fff">with dynamic D1 output, via Workers AI</text>
+  </g>
+  <path class="link" d="M344 319V341"/>
+  <use href="#arrowhead" transform="translate(344 341)"/>
+
+  <g id="step-E">
+    <rect x="24" y="342" width="640" height="69" rx="8" class="card"/>
+    <text x="344" y="371">5 · Qwen outputs a title: brand + appliance + part name</text>
+    <text x="344" y="394">+ model/part number, omitting unknowns</text>
+  </g>
+  <path class="link" d="M344 411V433"/>
+  <use href="#arrowhead" transform="translate(344 433)"/>
+
+  <g id="step-F">
+    <rect x="24" y="434" width="640" height="69" rx="8" class="card"/>
+    <text x="344" y="463">6 · Workers save the title to D1 and publish it,</text>
+    <text x="344" y="486">even if incomplete, with a 0–1 confidence score</text>
+  </g>
+  <path class="link" d="M344 503V525"/>
+  <use href="#arrowhead" transform="translate(344 525)"/>
+
+  <g id="step-G">
+    <rect x="24" y="526" width="640" height="46" rx="8" class="card"/>
+    <text x="344" y="555">7 · Staff approve or revise in admin; D1 score becomes 1.0</text>
+  </g>
+
+  <path class="link" stroke-dasharray="5 4" d="M664 468H690V211H665"/>
+  <use href="#arrowhead" transform="translate(665 211) rotate(90)"/>
+  <path class="link" stroke-dasharray="5 4" d="M664 549H716V196H665"/>
+  <use href="#arrowhead" transform="translate(665 196) rotate(90)"/>
+</svg>
