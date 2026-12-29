@@ -1,6 +1,7 @@
 /**
  * HTTP surface:
  *   POST /api/ingest[?wait=1][&ocr=1]  raw image body or multipart/form-data
+ *   POST /admin/api/ingest             same as /api/ingest, under the admin origin check
  *   GET  /api/status/:instanceId       workflow status + result
  *   GET  /api/products                 JSON listing of the KV catalogue
  *   GET  /image/:id                    the ORIGINAL uploaded image for a product
@@ -47,7 +48,7 @@ async function readUpload(
   };
 }
 
-async function ingest(req: Request, env: Env, url: URL): Promise<Response> {
+export async function ingest(req: Request, env: Env, url: URL): Promise<Response> {
   const up = await readUpload(req);
   if ("error" in up) return json({ error: up.error }, 400);
   if (up.bytes.byteLength > MAX_BYTES)

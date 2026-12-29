@@ -12,6 +12,7 @@ the published description shown in the public gallery.
 | Method | Path | Notes |
 | --- | --- | --- |
 | `POST` | `/api/ingest` | raw image body **or** `multipart/form-data` (`image` / `file` / `photo`). `?wait=1` holds the connection until the workflow settles; `?ocr=1` forces the 1600px tier. Returns `202 {instanceId}` otherwise. |
+| `POST` | `/admin/api/ingest` | same as `/api/ingest` (admin). |
 | `GET` | `/api/status/:instanceId` | workflow status + output |
 | `GET` | `/api/products` | KV keys and ingest metadata, plus `final_description`, `published_description`, and `approved_by_human`. Use `final_description` for display. |
 | `GET` | `/image/:id` | Original uploaded bytes. Old title links also resolve. |
