@@ -1,6 +1,7 @@
 import { backfillPage } from "./backfill";
 import { idsForTitle, imageSuffix, isUuid } from "./db";
 import { json } from "./http";
+import { ingest } from "./index";
 import type { Env } from "./types";
 
 const SUPER_ADMIN = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
@@ -41,6 +42,9 @@ async function review(req: Request, db: D1Database, id: string, action?: string)
 export async function adminRequest(req: Request, env: Env, url: URL): Promise<Response> {
   if (req.headers.has("origin") && req.headers.get("origin") !== url.origin) {
     return json({ error: "Invalid request origin" }, 403);
+  }
+  if (url.pathname === "/admin/api/ingest" && req.method === "POST") {
+    return ingest(req, env, url);
   }
   if (url.pathname === "/admin/api/backfill" && req.method === "POST") {
     return json(await backfillPage(env, url.searchParams.get("cursor") || undefined));
