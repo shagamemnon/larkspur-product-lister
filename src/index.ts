@@ -105,7 +105,7 @@ export default {
       }
     }
 
-    if (path.startsWith("/api/admin/")) return adminRequest(req, env, url);
+    if (path.startsWith("/admin/api/")) return adminRequest(req, env, url);
 
     if (req.method === "GET" && path === "/api/products") return productsResponse(env);
 

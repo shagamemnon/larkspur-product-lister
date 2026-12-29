@@ -187,14 +187,14 @@ async function submitReview(event) {
       let cursor = '', total = 0;
       do {
         status.textContent = 'Checking products… ' + total + ' tracked.';
-        const response = await fetch('/api/admin/backfill' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { method: 'POST' });
+        const response = await fetch('/admin/api/backfill' + (cursor ? '?cursor=' + encodeURIComponent(cursor) : ''), { method: 'POST' });
         if (!response.ok) throw new Error('Backfill interrupted. Sign in and retry to resume.');
         const page = await response.json();
         total += page.migrated + page.repaired;
         cursor = page.cursor;
       } while (cursor);
     } else {
-      const url = '/api/admin/products/' + encodeURIComponent(form.dataset.product);
+      const url = '/admin/api/products/' + encodeURIComponent(form.dataset.product);
       const publish = action === 'publish';
       status.textContent = 'Saving…';
       const response = await fetch(publish ? url : url + '/' + action, publish
