@@ -106,7 +106,7 @@ describe("admin page", () => {
 
   it("rejects a cross-origin write", async () => {
     const id = await seed();
-    const response = await exports.default.fetch(origin + "/api/admin/products/" + id + "/approve", {
+    const response = await exports.default.fetch(origin + "/admin/api/products/" + id + "/approve", {
       method: "POST", headers: { origin: "https://evil.example" },
     });
     expect(response.status).toBe(403);
@@ -117,7 +117,7 @@ describe("admin page", () => {
 describe("publish, approve and revert", () => {
   it("publishes human wording, preserves KV provenance and round-trips through the gallery, API and exemplar view", async () => {
     const id = await seed();
-    const path = "/api/admin/products/" + id;
+    const path = "/admin/api/products/" + id;
     const title = "iFix <Module> & seal";
     expect((await row(id))).toMatchObject({
       id, image_key: "product:" + id, model_number: "BSH-00611321", image_sha256: await sha256(bytes),
@@ -157,7 +157,7 @@ describe("publish, approve and revert", () => {
 
   it("approves the latest revision rather than reverting to the AI wording", async () => {
     const id = await seed();
-    const path = "/api/admin/products/" + id;
+    const path = "/admin/api/products/" + id;
     const title = "Human wording";
     expect((await request(path, "PUT", { description: title })).status).toBe(200);
     expect((await request(path + "/approve", "POST")).status).toBe(200);
@@ -174,7 +174,7 @@ describe("publish, approve and revert", () => {
     const first = await seed();
     const second = await seed();
     expect((await request("/image/" + encodeURIComponent(original), "DELETE")).status).toBe(409);
-    await request("/api/admin/products/" + first, "PUT", { description: "Human wording" });
+    await request("/admin/api/products/" + first, "PUT", { description: "Human wording" });
     expect(await exemplar(first)).toBe("Human wording");
     expect(await row(second)).toMatchObject({ final_description: original, approved_by_human: 0 });
     expect((await request("/image/" + first)).status).toBe(200);
@@ -183,13 +183,13 @@ describe("publish, approve and revert", () => {
 
   it("rejects invalid edits and unknown IDs without changing a product", async () => {
     const id = await seed();
-    const path = "/api/admin/products/" + id;
+    const path = "/admin/api/products/" + id;
     for (const data of [null, {}, { description: 1 }, { description: " \n " }, { description: "a".repeat(301) }]) {
       expect((await request(path, "PUT", data)).status).toBe(400);
     }
     expect(normalizeDescription("🙂".repeat(300))).toBe("🙂".repeat(300));
     expect(await row(id)).toMatchObject({ final_description: original, approved_by_human: 0 });
-    expect((await request("/api/admin/products/" + crypto.randomUUID() + "/approve", "POST")).status).toBe(404);
+    expect((await request("/admin/api/products/" + crypto.randomUUID() + "/approve", "POST")).status).toBe(404);
   });
 });
 
@@ -205,7 +205,7 @@ describe("catalogue backfill", () => {
     let cursor: string | null = null;
     let pages = 0;
     do {
-      const url = "/api/admin/backfill" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
+      const url = "/admin/api/backfill" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : "");
       const result = await request(url, "POST");
       expect(result.status).toBe(200);
       cursor = (await result.json<{ cursor: string | null }>()).cursor;
@@ -247,7 +247,7 @@ describe("catalogue backfill", () => {
       failure.mockRestore();
     }
     const { id } = (await bindings.DB.prepare("SELECT id FROM image_metadata WHERE image_key IS NOT NULL").first<{ id: string }>())!;
-    await request("/api/admin/products/" + id, "PUT", { description: "Revised" });
+    await request("/admin/api/products/" + id, "PUT", { description: "Revised" });
     expect((await backfillPage(bindings)).migrated).toBe(1);
     expect(await backfillPage(bindings)).toMatchObject({ migrated: 0, repaired: 0 });
     expect(await exemplar(id)).toBe("Revised");
