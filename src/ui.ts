@@ -152,7 +152,7 @@ async function upload(file, busy){
   busy(true);
   out.textContent='Uploading '+file.name+' ('+Math.round(file.size/1024)+' KB)…';
   try{
-    const r=await fetch('/api/ingest?wait=1',
+    const r=await fetch('/admin/api/ingest?wait=1',
       {method:'POST',headers:{'content-type':file.type||'application/octet-stream'},body:file});
     const j=await r.json();
     out.textContent=j.title?('✓ '+j.title+' — reloading…'):('✗ '+(j.error||JSON.stringify(j)));
