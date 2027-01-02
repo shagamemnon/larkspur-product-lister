@@ -101,7 +101,7 @@ For each upload, a Cloudflare Workflow sends Qwen a resized photo, a default pro
 
 ## Protecting the admin view
 
-1. Create an Access application on <https://product-lister-workflow.jacobs-7c7.workers.dev/admin>, which covers the admin UI and API (`/admin/api`)
+1. Create an Access application on <https://product-lister-workflow.jacobs-7c7.workers.dev/admin>, which covers the admin UI and API (`/admin/api`). Every route that writes, ingests or bills for inference lives under that prefix, so the one policy covers the whole privileged surface; `/`, `/api/products`, `/api/status/:id` and `GET /image/:id` stay public reads.
 
 2. Create an Access policy: `Allow > Include Emails ending in > @larkspur.com`
 

@@ -9,23 +9,30 @@ the published description shown in the public gallery.
 
 ## Endpoints
 
+Every privileged route sits under `/admin`, so one Cloudflare Access policy
+scoped to that prefix covers the whole write surface. `/api/` is public reads
+only — there is no unauthenticated ingest, delete or inference route.
+
 | Method | Path | Notes |
 | --- | --- | --- |
-| `POST` | `/api/ingest` | raw image body **or** `multipart/form-data` (`image` / `file` / `photo`). `?wait=1` holds the connection until the workflow settles; `?ocr=1` forces the 1600px tier. Returns `202 {instanceId}` otherwise. |
-| `POST` | `/admin/api/ingest` | same as `/api/ingest` (admin). |
+| `POST` | `/admin/api/ingest` | raw image body **or** `multipart/form-data` (`image` / `file` / `photo`). `?wait=1` holds the connection until the workflow settles; `?ocr=1` forces the 1600px tier. Returns `202 {instanceId}` otherwise. The only ingest route — the admin upload form posts here. |
+| `PUT` | `/admin/api/products/:id` | Publish `{"description":"…"}`. |
+| `POST` | `/admin/api/products/:id/approve` | Approve the original AI wording. |
+| `POST` | `/admin/api/products/:id/revert` | Restore the AI wording and clear approval. |
+| `DELETE` | `/admin/api/products/:id` | Remove the original and its D1 record. Accepts a UUID or a title alias; an ambiguous title is `409`. |
+| `POST` | `/admin/api/backfill` | Track one page of KV entries. Pass the returned `cursor` as `?cursor=…` until it is null. |
+| `POST` | `/admin/api/test` | One-off inference probe (`?edge=`, `?anchors=1`, `?show_prompt=1`, …). Billable, so it is behind the prefix too. |
+| `GET` | `/admin` | the same gallery with the per-product review controls. Public — no sign-in unless Access is in front of it. |
 | `GET` | `/api/status/:instanceId` | workflow status + output |
 | `GET` | `/api/products` | KV keys and ingest metadata, plus `final_description`, `published_description`, and `approved_by_human`. Use `final_description` for display. |
 | `GET` | `/image/:id` | Original uploaded bytes. Old title links also resolve. |
-| `GET` | `/` | public gallery (iterates all KV pairs) + upload form |
-| `GET` | `/admin` | the same gallery with the per-product review controls. Public — no sign-in. |
-| `DELETE` | `/image/:id` | Remove the original and its D1 record (admin). |
-| `PUT` | `/admin/api/products/:id` | Publish `{"description":"…"}` (admin). |
-| `POST` | `/admin/api/products/:id/approve` | Approve the original AI wording (admin). |
-| `POST` | `/admin/api/products/:id/revert` | Restore the AI wording and clear approval (admin). |
-| `POST` | `/admin/api/backfill` | Track one page of KV entries (admin). Pass the returned `cursor` as `?cursor=…` until it is null. |
+| `GET` | `/` | public gallery (iterates all KV pairs), read-only |
+
+All `/admin/api/` requests that carry an `Origin` header must match the Worker's
+own origin, which blocks cross-site form posts.
 
 ```bash
-curl -X POST 'https://product-lister-workflow.jacobs-7c7.workers.dev/api/ingest?wait=1' \
+curl -X POST 'https://product-lister-workflow.jacobs-7c7.workers.dev/admin/api/ingest?wait=1' \
   -H 'content-type: image/jpeg' --data-binary @part.jpg
 # {"title":"BOSCH Control Module BSH-00611321", "analysedEdge":1024, ...}
 ```
@@ -98,8 +105,9 @@ npx wrangler dev     # AI + Images bindings are remote:true (no local simulator)
 For deployment, apply the migrations with
 `npx wrangler d1 migrations apply DB --remote` and deploy with `npm run deploy`.
 
-Open **/admin** for the review portal. It is public: there is no sign-in and no
-admin secret, so anyone who can reach the Worker can publish a description.
+Open **/admin** for the review portal. The Worker itself has no sign-in and no
+admin secret: put a Cloudflare Access policy on `/admin` (which covers
+`/admin/api/*`) or anyone who can reach the Worker can upload and publish.
 Choose **Backfill untracked products** to migrate existing images, then review a
 card with **Approve** (publish the AI wording as-is) or **Revise** (edit the
 wording, then **Publish revision**). Either records the seeded Super Admin and

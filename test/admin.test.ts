@@ -94,7 +94,7 @@ describe("admin page", () => {
       expect(page.headers.get("cache-control")).toBe("no-store");
       const html = await page.text();
       // Review and upload controls are admin-only; the public gallery is read-only.
-      for (const control of [">Approve<", ">Revise<", 'class="editor"', 'id="dropzone"', 'type="file"', "/api/ingest"]) {
+      for (const control of [">Approve<", ">Revise<", 'class="editor"', 'id="dropzone"', 'type="file"', "/admin/api/ingest"]) {
         expect(html.includes(control)).toBe(admin);
       }
       expect(html).toContain(admin ? '<a class="badge link" href="/">' : '<a class="badge link" href="/admin">');
@@ -102,6 +102,25 @@ describe("admin page", () => {
     // The secret-based sign-in is gone: the portal is public.
     expect((await request("/admin/login", "POST")).status).toBe(404);
     expect(await (await request("/")).text()).not.toContain("Admin secret");
+  });
+
+  it("serves no privileged route outside the /admin prefix", async () => {
+    const id = await seed();
+    // An Access policy scoped to /admin must cover every write and every
+    // billable inference: none of these may answer outside that prefix.
+    for (const [path, method] of [
+      ["/api/ingest", "POST"],
+      ["/", "POST"],
+      ["/api/test", "POST"],
+      ["/api/backfill", "POST"],
+      ["/image/" + id, "DELETE"],
+      ["/api/products/" + id, "PUT"],
+    ] as const) {
+      expect((await request(path, method, method === "PUT" ? { description: "x" } : undefined)).status).toBe(404);
+    }
+    // The product survived every one of those attempts.
+    expect(await row(id)).toMatchObject({ id, approved_by_human: 0 });
+    expect(await bindings.PRODUCTS.get("product:" + id, "arrayBuffer")).toEqual(bytes);
   });
 
   it("rejects a cross-origin write", async () => {
@@ -150,7 +169,7 @@ describe("publish, approve and revert", () => {
     expect(await row(id)).toMatchObject({ final_description: original, published_description: null, approved_by_human: 0,
       ai_confidence_score: null });
     expect(await exemplar(id)).toBeNull();
-    expect((await request("/image/" + id, "DELETE")).status).toBe(200);
+    expect((await request("/admin/api/products/" + id, "DELETE")).status).toBe(200);
     expect(await row(id)).toBeNull();
     expect((await request("/image/" + id)).status).toBe(404);
   });
@@ -173,7 +192,7 @@ describe("publish, approve and revert", () => {
   it("keeps equal AI titles independent and requires a UUID for an ambiguous deletion", async () => {
     const first = await seed();
     const second = await seed();
-    expect((await request("/image/" + encodeURIComponent(original), "DELETE")).status).toBe(409);
+    expect((await request("/admin/api/products/" + encodeURIComponent(original), "DELETE")).status).toBe(409);
     await request("/admin/api/products/" + first, "PUT", { description: "Human wording" });
     expect(await exemplar(first)).toBe("Human wording");
     expect(await row(second)).toMatchObject({ final_description: original, approved_by_human: 0 });

@@ -1,7 +1,7 @@
 import { backfillPage } from "./backfill";
-import { idsForTitle, imageSuffix, isUuid } from "./db";
+import { idsForTitle, isUuid } from "./db";
 import { json } from "./http";
-import { ingest } from "./index";
+import { ingest, testInference } from "./index";
 import type { Env } from "./types";
 
 const SUPER_ADMIN = "f47ac10b-58cc-4372-a567-0e02b2c3d479";
@@ -46,19 +46,34 @@ export async function adminRequest(req: Request, env: Env, url: URL): Promise<Re
   if (url.pathname === "/admin/api/ingest" && req.method === "POST") {
     return ingest(req, env, url);
   }
+  if (url.pathname === "/admin/api/test" && req.method === "POST") {
+    return testInference(req, env, url);
+  }
   if (url.pathname === "/admin/api/backfill" && req.method === "POST") {
     return json(await backfillPage(env, url.searchParams.get("cursor") || undefined));
   }
   const match = /^\/admin\/api\/products\/([^/]+)(?:\/(approve|revert))?$/.exec(url.pathname);
+  if (match && !match[2] && req.method === "DELETE") {
+    // Deletion also accepts a title alias, so it is not gated on isUuid.
+    return deleteImage(env, decodeSuffix(match[1]));
+  }
   if (match && isUuid(match[1]) && req.method === (match[2] ? "POST" : "PUT")) {
     return review(req, env.DB, match[1], match[2]);
   }
   return json({ error: "Unknown admin route" }, 404);
 }
 
-export async function deleteImage(env: Env, url: URL): Promise<Response> {
-  const suffix = imageSuffix(url);
-  if (!suffix) return json({ error: "Invalid image path" }, 400);
+function decodeSuffix(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Drop a product's original bytes and its D1 row, addressed by UUID or title alias. */
+export async function deleteImage(env: Env, suffix: string | null): Promise<Response> {
+  if (!suffix) return json({ error: "Invalid product id" }, 400);
   const ids = isUuid(suffix) ? [suffix] : await idsForTitle(env.DB, suffix);
   if (ids.length > 1) return json({ error: "Multiple products match this title. Delete by UUID." }, 409);
   const key = `product:${ids[0] ?? suffix}`;
